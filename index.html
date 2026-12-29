@@ -110,6 +110,12 @@ body.leitor #btPasta,body.leitor #btAtu,body.leitor #btPub,body.leitor label.fil
 .caixa .erro{color:#9C0006;font-weight:600;min-height:18px;margin:6px 0}
 .caixa .dica{font-size:12px;color:#666;font-weight:400}
 .caixa .acoes{display:flex;gap:8px;flex-wrap:wrap}
+.btn.forte{background:var(--azul);color:#fff}.btn.forte:hover{background:var(--azul2)}
+.datas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.datas button{border:1px solid var(--borda);background:#fff;border-radius:6px;padding:7px 12px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:#444;text-align:center}
+.datas button small{display:block;font-weight:400;color:#666;font-size:11px}
+.datas button.ativo{background:var(--azul);color:#fff;border-color:var(--azul)}.datas button.ativo small{color:#dbe6f3}
+.caixa .opc{font-weight:400;margin:6px 0}.caixa select{display:block;width:100%;padding:8px;margin-top:4px}
 form.caixa{margin:0 auto;background:#fff;text-align:left;width:100%}
 @media(max-width:700px){#vazio{padding:24px 6px}}
 </style>
@@ -130,6 +136,7 @@ form.caixa{margin:0 auto;background:#fff;text-align:left;width:100%}
   <button data-aba="chegada">Conta de Chegada</button>
   <button data-aba="oport">Oportunidades</button>
   <button data-aba="sim">Simulador</button>
+  <button data-aba="comp">Compromissos</button>
   <button data-aba="ln">LN – SKUs</button>
   <button data-aba="rgb">RGB – SKUs</button>
   <button data-aba="mp">MP – SKUs</button>
@@ -142,12 +149,25 @@ form.caixa{margin:0 auto;background:#fff;text-align:left;width:100%}
 <section class="aba" id="chegada"></section>
 <section class="aba" id="oport"></section>
 <section class="aba" id="sim"></section>
+<section class="aba" id="comp"></section>
 <section class="aba" id="ln"></section>
 <section class="aba" id="rgb"></section>
 <section class="aba" id="mp"></section>
 <section class="aba" id="plan"></section>
 </main>
 
+<dialog id="dlgComp" class="caixa"><form id="fComp">
+  <h2>💾 Salvar compromisso</h2>
+  <div id="cpRes"></div>
+  <label>Data do compromisso<input id="cpData" type="date" required></label>
+  <div id="cpExiste" style="display:none"><div class="dica" id="cpExTxt"></div>
+    <label class="opc"><input type="radio" name="cpModo" value="juntar" checked> Juntar com os que já estão salvos</label>
+    <label class="opc"><input type="radio" name="cpModo" value="trocar"> Substituir os que já estão salvos</label></div>
+  <label class="opc"><input type="checkbox" id="cpLimpa"> Limpar as marcações do Simulador depois de salvar</label>
+  <div class="dica" id="cpOnde"></div>
+  <div class="erro" id="cpErro"></div>
+  <div class="acoes"><button class="btn forte" type="submit" id="cpOk">Salvar</button><button class="btn" type="button" id="cpFecha">Cancelar</button></div>
+</form></dialog>
 <dialog id="dlgPub" class="caixa"><form id="fPub">
   <h2>☁ Compartilhar com os outros usuários</h2>
   <div class="dica">Este computador lê a pasta e publica os dados criptografados. Quem tiver a senha vê o painel sem precisar da pasta.</div>
@@ -162,7 +182,11 @@ form.caixa{margin:0 auto;background:#fff;text-align:left;width:100%}
 <script>
 const KP=["TASK","FAT S100","POSITIV.","MP","RGB","LN"];
 const KEYMARK=["mTASK","mFAT","mPOS","mMP","mRGB","mLN"];
+const $=id=>document.getElementById(id);
 let D=null; // {pdvs, metas, lim, gvs, setores, visitas}
+// linhas de fórmula sem PDV (código vazio ou 0) não são PDVs
+const temV=v=>{const t=String(v??"").trim();return t!==""&&t!=="0"&&t!=="undefined"&&t!=="null"&&!t.startsWith("#");};
+function limparD(d){if(!d||!d.pdvs)return d;d.pdvs=d.pdvs.filter(p=>temV(p.cod)&&temV(p.nome)&&temV(p.setor));d.gvs=uniq(d.pdvs.map(p=>p.gv));d.setores=uniq(d.pdvs.map(p=>p.setor));d.visitas=uniq(d.pdvs.map(p=>p.visita));return d;}
 let MARK={}; // key -> {m:[6 bools], todos:bool}
 const fmt=(n,d=0)=>(n===null||n===undefined||isNaN(n))?"":Number(n).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=n=>isFinite(n)?fmt(n*100,1)+"%":"–";
@@ -210,7 +234,7 @@ async function processar(buf,nome,mod){
   carregar(wb); // marcações da aba Simulador como ponto de partida
   if(!(DIR&&await lerMarcasPasta()))marcasLocais();
   FONTE=nome;setInfo(`${nome} · ${D.pdvs.length} PDVs · arquivo salvo em ${dt(mod)} · lido às ${new Date().toLocaleTimeString("pt-BR")}`);
-  IDB.set("cache",{D,nome,mod});
+  MOD=mod;IDB.set("cache",{D,nome,mod});await carregarComps();
   mostrar();
 }
 
@@ -221,7 +245,7 @@ async function carregarDaPasta(pedir){
   avisoLiberar(false);
   try{const h=await acharXlsx();
     if(!h){alert(`Não encontrei "${NOME_PADRAO}" (ou outro .xlsx com "SCORE" no nome) na pasta "${DIR.name}".`);return;}
-    const f=await h.getFile();await processar(await f.arrayBuffer(),f.name,f.lastModified);ARQ_MOD=f.lastModified;publicarSeMudou(f.lastModified);
+    const f=await h.getFile();await processar(await f.arrayBuffer(),f.name,f.lastModified);ARQ_MOD=f.lastModified;publicarSeMudou();
   }catch(e){console.error(e);setInfo("Não consegui ler a planilha agora ("+e.message+"). Se ela estiver sendo salva, tente de novo em instantes.");}
 }
 
@@ -260,7 +284,6 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(L
 /* ---------- COMPARTILHAMENTO (dados.json criptografado no próprio site) ---------- */
 const ARQ_DADOS="dados.json",ITER=600000;
 let PUB=null,LEITOR=null,_pub=false;
-const $=id=>document.getElementById(id);
 const b64=u=>{let t="";for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t);};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const viaStream=async(u,st)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(st)).arrayBuffer());
@@ -278,17 +301,18 @@ async function api(P,metodo,corpo){
   if(!resp.ok){const e=new Error(resp.status===401?"token inválido ou vencido":resp.status===403||resp.status===404?"o token não tem permissão de escrita (Contents) neste repositório, ou o nome do repositório está errado":"GitHub respondeu "+resp.status);e.status=resp.status;throw e;}
   return resp.json();}
 async function enviar(P){
-  const texto=await fechar({D,nome:FONTE,mod:ARQ_MOD},P);const content=b64(new TextEncoder().encode(texto));
+  const texto=await fechar({D,nome:FONTE,mod:ARQ_MOD,comp:COMPS},P);const content=b64(new TextEncoder().encode(texto));
   for(let t=0;;t++){const at=await api(P,"GET");
     try{await api(P,"PUT",{message:"Atualiza dados do painel",content,...(at?{sha:at.sha}:{})});return;}catch(e){if(e.status!==409||t>=2)throw e;}}}
 async function publicar(P){
   if(_pub)throw new Error("já existe uma publicação em andamento");
   _pub=true;setSalvo("☁ Publicando…");
-  try{const mod=ARQ_MOD;await enviar(P);P.ultimo=mod;await IDB.set("pub",P);PUB=P;setSalvo("☁ Publicado às "+new Date().toLocaleTimeString("pt-BR")+" · os usuários veem em alguns minutos");}
+  try{const sig=assina();await enviar(P);P.ultimo=sig;if(P.auto&&sig!==assina())setTimeout(publicarSeMudou,1500);await IDB.set("pub",P);PUB=P;setSalvo("☁ Publicado às "+new Date().toLocaleTimeString("pt-BR")+" · os usuários veem em alguns minutos");}
   catch(e){console.error(e);setSalvo("⚠ Não publicou: "+e.message,"#FFC7CE");throw e;}finally{_pub=false;}}
-async function publicarSeMudou(mod){if(!PUB||!PUB.auto||_pub||PUB.ultimo===mod)return;try{await publicar(PUB);}catch(e){}}
+const assina=()=>ARQ_MOD+"|"+COMP_EM;
+async function publicarSeMudou(){if(!PUB||!PUB.auto||_pub||!D||!ARQ_MOD||PUB.ultimo===assina())return;try{await publicar(PUB);}catch(e){}}
 // tenta de novo se a última publicação falhou
-setInterval(()=>{if(DIR&&D&&ARQ_MOD)publicarSeMudou(ARQ_MOD);},300000);
+setInterval(()=>{if(DIR)publicarSeMudou();},300000);
 
 $("btPub").onclick=()=>{
   const sitio=/\.github\.io$/.test(location.hostname)?location.hostname.split(".")[0]+"/"+(location.pathname.split("/")[1]||""):"powersalesvirginia/S100";
@@ -312,7 +336,7 @@ $("fPub").onsubmit=async ev=>{ev.preventDefault();const er=t=>$("pbErro").textCo
   catch(e){er("Não publicou: "+e.message+".");}finally{$("pbOk").disabled=false;$("pbTok").value="";$("pbSen").value="";}};
 
 async function baixarPacote(){const resp=await fetch(ARQ_DADOS+"?t="+Date.now(),{cache:"no-store"});if(resp.status===404)return null;if(!resp.ok)throw new Error("o site respondeu "+resp.status);const j=await resp.json();if(!j||j.v!==1)throw new Error("arquivo de dados inválido");return j;}
-async function aplicar(pac,key){const o=await abrir(pac,key);D=o.D;MARK={};marcasLocais();FONTE=o.nome;LEITOR={key,salt:pac.salt,em:pac.publicadoEm};
+async function aplicar(pac,key){const o=await abrir(pac,key);D=limparD(o.D);MOD=o.mod;COMP_PUB=o.comp||[];await carregarComps();MARK={};marcasLocais();FONTE=o.nome;LEITOR={key,salt:pac.salt,em:pac.publicadoEm};
   setInfo(`${o.nome} · ${D.pdvs.length} PDVs · dados de ${dt(o.mod)}`);mostrar();}
 function pedirSenha(pac,msg){const v=$("vazio");v.style.display="";
   v.innerHTML=`<form class="caixa" id="fSen"><h2>🔒 Painel SCORE 100</h2><label>Senha de acesso<input id="snSen" type="password" autocomplete="current-password" required></label><label><input type="checkbox" id="snLem" checked> Lembrar neste aparelho</label><div class="erro" id="snErro"></div><button class="btn" type="submit" id="snOk">Entrar</button></form>`;
@@ -337,7 +361,7 @@ async function atualizarLeitor(){if(!LEITOR||document.hidden||_lt)return;_lt=tru
   try{const d=await IDB.get("dir");if(d&&!DIR)DIR=d;PUB=await IDB.get("pub")||null;}catch(e){}
   if(!DIR&&await iniciarLeitor())return;
   if(typeof XLSX==="undefined"){setInfo("⚠ Sem internet: o leitor de Excel não carregou. Conecte-se e recarregue a página.");}
-  try{const c=await IDB.get("cache");if(c&&c.D&&!D){D=c.D;marcasLocais();FONTE=c.nome;setInfo(`${c.nome} · última leitura (arquivo de ${dt(c.mod)}) · atualizando…`);mostrar();}}catch(e){}
+  try{const c=await IDB.get("cache");if(c&&c.D&&!D){D=limparD(c.D);MOD=c.mod;COMPS=await IDB.get("comp_esp")||[];marcasLocais();FONTE=c.nome;setInfo(`${c.nome} · última leitura (arquivo de ${dt(c.mod)}) · atualizando…`);mostrar();}}catch(e){}
   if(DIR&&typeof XLSX!=="undefined")await carregarDaPasta(false);
   else if(!temFS)setInfo("Este navegador não permite conectar pastas: use 'Abrir arquivo' (ou abra no Chrome/Edge).");
 })();
@@ -368,6 +392,7 @@ function carregar(wb){
   let rgb=null;try{const w=wb.Sheets["rgb"]||wb.Sheets["RGB"];if(!w)throw 0;const rg=XLSX.utils.decode_range(w["!ref"]);const dn=w["!data"];const cv=(R,C)=>{const c=dn?(dn[R]||[])[C]:w[XLSX.utils.encode_cell({r:R,c:C})];return c?c.v:"";};let hr=-1;for(let R=0;R<=Math.min(rg.e.r,20)&&hr<0;R++)for(let C=0;C<=Math.max(rg.e.c,15);C++)if(String(cv(R,C)).includes("Nome Fantasia")){hr=R;break;}if(hr<0)throw 0;const H=[];for(let C=0;C<=Math.max(rg.e.c,40);C++)H.push(String(cv(hr,C)));const ci=t=>H.findIndex(h=>h.includes(t));const cN=ci("Nome Fantasia"),cF=ci("Familia"),cC=ci("Código Abreviado"),cA=ci("Nome Abreviado"),cT=ci("IsGrandTotal"),cQ=ci("_Compra");rgb={};rgb.__semNome=cA<0;for(let R=hr+1;R<=rg.e.r;R++){const n=cv(R,cN);if(n===""||n==null)continue;const t=cv(R,cT);if(t===true||String(t).toUpperCase()==="TRUE")continue;const k=String(n);const a=(rgb[k]=rgb[k]||[]);if(Number(cv(R,cQ))>0){const cd=String(cv(R,cC));if(!a.some(s=>s[1]===cd))a.push([cA>=0?String(cv(R,cA)||""):"",cd,cF>=0?String(cv(R,cF)):""]);}}}catch(e){rgb=null;}
   let mp=null;try{const w=wb.Sheets["MP"]||wb.Sheets["mp"];if(!w)throw 0;const rg=XLSX.utils.decode_range(w["!ref"]);const dn=w["!data"];const cv=(R,C)=>{const c=dn?(dn[R]||[])[C]:w[XLSX.utils.encode_cell({r:R,c:C})];return c?c.v:"";};let hr=-1;for(let R=0;R<=Math.min(rg.e.r,20)&&hr<0;R++)for(let C=0;C<=Math.max(rg.e.c,15);C++)if(String(cv(R,C)).includes("Nome Fantasia")){hr=R;break;}if(hr<0)throw 0;const H=[];for(let C=0;C<=Math.max(rg.e.c,40);C++)H.push(String(cv(hr,C)));const ci=t=>H.findIndex(h=>h.includes(t));const cN=ci("Nome Fantasia"),cF=ci("Familia"),cC=ci("Código Abreviado"),cA=ci("Nome Abreviado"),cT=ci("IsGrandTotal"),cQ=ci("_Compra");mp={};mp.__semNome=cA<0;for(let R=hr+1;R<=rg.e.r;R++){const n=cv(R,cN);if(n===""||n==null)continue;const t=cv(R,cT);if(t===true||String(t).toUpperCase()==="TRUE")continue;const k=String(n);const a=(mp[k]=mp[k]||[]);if(Number(cv(R,cQ))>0){const cd=String(cv(R,cC));if(!a.some(s=>s[1]===cd))a.push([cA>=0?String(cv(R,cA)||""):"",cd,cF>=0?String(cv(R,cF)):""]);}}}catch(e){mp=null;}
   D={ln,rgb,mp,pdvs,metas,lim,gvs:uniq(pdvs.map(p=>p.gv)),setores:uniq(pdvs.map(p=>p.setor)),visitas:uniq(pdvs.map(p=>p.visita))};
+  limparD(D);
 }
 
 // ganho simulado de um PDV no KPI i (respeita OK automático)
@@ -385,13 +410,13 @@ function agrega(filtroP,filtroM){
   return{qtd:P.length,meta,real,sim,opAM,opBx};
 }
 
-function renderTudo(){renderResumo();renderChegada();renderOport();renderSim();renderLN();renderRGB();renderMP();renderPlan();}
+function renderTudo(){renderResumo();renderChegada();renderOport();renderSim();renderComp();renderLN();renderRGB();renderMP();renderPlan();}
 
 /* ---------- PLANIFICADOR ---------- */
 let PLF={gv:[],setor:[],visita:[],prio:[],status:["Com algum NOK"],modo:"qualquer",busca:"",skus:true,_open:""};
 const PLST=()=>["Com algum NOK","100% OK",...KP.map(k=>"NOK em "+k),"NOK em POSITIV. c/ Scann disp."];
 const plIn=(arr,v)=>!arr.length||arr.includes(String(v));
-const plPrio=p=>p.prio||"Sem prioridade";
+const plPrio=p=>["Alta","Média","Baixa"].includes(p.prio)?p.prio:"Sem prioridade";
 function plCond(p,c){if(c==="Com algum NOK")return p.ok.some(x=>!x);if(c==="100% OK")return p.ok.every(x=>x);if(c==="NOK em POSITIV. c/ Scann disp.")return !p.ok[2]&&p.disp>0;const i=KP.indexOf(c.replace("NOK em ",""));return i>=0?!p.ok[i]:true;}
 function plStatusOk(p){const s=PLF.status;if(!s.length)return true;return PLF.modo==="todos"?s.every(c=>plCond(p,c)):s.some(c=>plCond(p,c));}
 const plTxt=(arr,t="Todos")=>!arr.length?t:arr.length<=2?arr.join(", "):arr.length+" selecionados";
@@ -1016,6 +1041,128 @@ async function exportarCompromisso(tipo,gvF=SI.lgv,setF=SI.lsetor,visF=SI.visita
   setSalvo(`📤 ${G.length} arquivo(s) gerado(s) na pasta Downloads`);
 }
 
+/* ---------- COMPROMISSOS (histórico por data) ----------
+   compromisso: {id,data,criadoEm,itens:[{k,c,s,n,g,v,a:{kpi:[gap,fatPct,baseMod]}}],ag:{"gv|setor":{meta,real}},
+                 aval:[{d,mod,r:{chavePDV:{kpi:[ok,gap,fatPct]|null}},ag:{"gv|setor":[real]}}]} */
+const ARQ_COMP="compromissos.json";
+let COMPS=[],COMP_PUB=[],COMP_EM="",MOD=0;
+let CO={id:null,gv:"Todos",setor:"Todos",kpi:"Todos",st:"Todos",busca:"",av:""};
+const escH=t=>String(t??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const isoL=ms=>{const d=new Date(ms),z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());};
+const brD=i=>i.split("-").reverse().join("/");
+const diaS=i=>new Date(i+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
+
+async function lerComps(){ // lê a versão mais recente; erro de leitura nunca vira lista vazia
+  if(!DIR){const o=await IDB.get("comp_local");COMP_EM=o?o.salvoEm:"";return o?o.compromissos:[];}
+  let fh;try{fh=await DIR.getFileHandle(ARQ_COMP);}catch(e){if(e.name==="NotFoundError"){COMP_EM="";return [];}throw e;}
+  const j=JSON.parse(await (await fh.getFile()).text());if(!j||!Array.isArray(j.compromissos))throw new Error("arquivo "+ARQ_COMP+" inválido");
+  COMP_EM=j.salvoEm;return j.compromissos;}
+async function gravarComps(l){const o={salvoEm:new Date().toISOString(),compromissos:l};
+  if(DIR){const fh=await DIR.getFileHandle(ARQ_COMP,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(o));await w.close();IDB.set("comp_esp",l);}
+  else{await IDB.set("comp_local",o);const c=await IDB.get("comp_local");if(!c||c.salvoEm!==o.salvoEm)throw new Error("o navegador não deixou salvar");}
+  COMP_EM=o.salvoEm;COMPS=l;}
+async function mudarComps(fn){if(DIR&&!await permissao(true))throw new Error("sem permissão na pasta");const l=await lerComps();fn(l);await gravarComps(l);publicarSeMudou();}
+
+function realSetores(){const G={};D.metas.forEach(m=>{const k=m.gv+"|"+m.setor;const g=G[k]=G[k]||{meta:KP.map(()=>0),real:KP.map(()=>0)};m.m.forEach((v,i)=>g.meta[i]+=v);});
+  D.pdvs.forEach(p=>{const k=p.gv+"|"+p.setor;const g=G[k]=G[k]||{meta:KP.map(()=>0),real:KP.map(()=>0)};KP.forEach((_,i)=>g.real[i]+=realK(p,i));});return G;}
+const mesmoMes=c=>isoL(MOD).slice(0,7)===c.data.slice(0,7);
+function avaliar(l,forcar){ // compara os compromissos com os dados carregados; devolve true se algo mudou
+  if(!D||!MOD)return false;let mudou=false,byK=null,byC=null,ag=null;const d=isoL(MOD);
+  l.forEach(c=>{if(!forcar&&!mesmoMes(c))return; // os KPIs reiniciam no mês seguinte: o resultado fica congelado
+    if(c.aval.some(a=>a.mod===MOD&&a.n===c.itens.length+"/"+c.criadoEm))return;
+    if(!c.itens.some(it=>Object.values(it.a).some(a=>MOD>a[2])))return;
+    if(!byK){byK={};byC={};D.pdvs.forEach(p=>{byK[p.key]=p;byC[p.cod]=p;});ag=Object.fromEntries(Object.entries(realSetores()).map(([k,g])=>[k,g.real]));}
+    const r={};c.itens.forEach(it=>{const p=byK[it.k]||byC[it.c],o={};Object.keys(it.a).forEach(i=>{if(!(MOD>it.a[i][2]))return;o[i]=p?[p.ok[i]?1:0,p.gaps[i],p.fatPct]:null;});if(Object.keys(o).length)r[it.k]=o;});
+    c.aval=c.aval.filter(a=>a.d!==d);c.aval.push({d,mod:MOD,n:c.itens.length+"/"+c.criadoEm,r,ag});c.aval.sort((a,b)=>a.mod-b.mod);mudou=true;});
+  return mudou;}
+async function carregarComps(){
+  try{let l=await lerComps();
+    if(DIR){const o=await IDB.get("comp_local");const novos=o?o.compromissos.filter(c=>!l.some(x=>x.id===c.id)):[];
+      if(novos.length){l=l.concat(novos);avaliar(l);await gravarComps(l);}if(o)await IDB.set("comp_local",null);}
+    if(avaliar(l))await gravarComps(l);else{COMPS=l;if(DIR)IDB.set("comp_esp",l);}
+  }catch(e){console.error(e);setSalvo("⚠ Não consegui ler ou gravar os compromissos: "+e.message,"#FFC7CE");}}
+
+const marcados=()=>D.pdvs.map(p=>({p,i:KP.map((_,i)=>i).filter(i=>ganho(p,i)>0)})).filter(x=>x.i.length);
+function abrirSalvarComp(){const M=marcados();if(!M.length){alert("Marque pelo menos um KPI no Simulador antes de salvar.");return;}
+  const G={};M.forEach(x=>{const g=G[x.p.gv]=G[x.p.gv]||[0,0];g[0]++;g[1]+=x.i.length;});
+  $("cpRes").innerHTML=`<table><thead><tr><th>GV</th><th>PDVs</th><th>KPIs</th></tr></thead><tbody>${Object.keys(G).sort().map(g=>`<tr><td class="l">${escH(g)}</td><td>${G[g][0]}</td><td>${G[g][1]}</td></tr>`).join("")}<tr class="total"><td class="l">TOTAL</td><td>${M.length}</td><td>${M.reduce((a,x)=>a+x.i.length,0)}</td></tr></tbody></table>`;
+  $("cpData").value=isoL(Date.now());$("cpErro").textContent="";$("cpLimpa").checked=false;
+  $("cpOnde").textContent=DIR?"Fica salvo em "+ARQ_COMP+", na pasta conectada"+(PUB&&PUB.auto?", e é publicado para os outros usuários.":"."):"Fica salvo só neste aparelho. Os outros usuários não veem.";
+  existeComp();$("dlgComp").showModal();}
+function existeComp(){const c=COMPS.find(c=>c.data===$("cpData").value);$("cpExiste").style.display=c?"":"none";if(c)$("cpExTxt").textContent=`Já existe compromisso em ${brD(c.data)}, com ${c.itens.length} PDV(s).`;}
+$("cpData").onchange=existeComp;$("cpFecha").onclick=()=>$("dlgComp").close();
+$("fComp").onsubmit=async ev=>{ev.preventDefault();$("cpOk").disabled=true;$("cpErro").textContent="";
+  try{const data=$("cpData").value,trocar=document.querySelector("input[name=cpModo]:checked").value==="trocar";
+    const itens=marcados().map(({p,i})=>({k:p.key,c:p.cod,s:p.setor,n:p.nome,g:p.gv,v:p.visita,a:Object.fromEntries(i.map(j=>[j,[p.gaps[j],p.fatPct,MOD]]))}));
+    let id;await mudarComps(l=>{let c=l.find(x=>x.data===data);
+      if(c&&trocar){l.splice(l.indexOf(c),1);c=null;}
+      if(!c){c={id:data+"-"+Math.random().toString(36).slice(2,8),data,criadoEm:new Date().toISOString(),itens,ag:realSetores(),aval:[]};l.push(c);}
+      else itens.forEach(n=>{const o=c.itens.find(x=>x.k===n.k);if(o)o.a={...n.a,...o.a};else c.itens.push(n);});
+      id=c.id;});
+    if($("cpLimpa").checked){MARK={};salvar();}
+    CO={id,gv:"Todos",setor:"Todos",kpi:"Todos",st:"Todos",busca:"",av:""};
+    setSalvo("💾 Compromisso de "+brD(data)+" salvo");$("dlgComp").close();renderSim();renderOport();renderComp();document.querySelector('#nav [data-aba="comp"]').click();
+  }catch(e){console.error(e);$("cpErro").textContent="Não salvou: "+e.message+".";}finally{$("cpOk").disabled=false;}};
+
+// situação de um KPI compromissado: ok | nok | ag (aguardando dados novos) | fora (PDV saiu da base)
+function sitC(it,i,av){const e=av&&av.r[it.k]?av.r[it.k][i]:undefined;return e===undefined?"ag":e===null?"fora":e[0]?"ok":"nok";}
+function contaC(itens,av){const o={pdvs:0,t:0,ok:0,nok:0,ag:0,k:KP.map(()=>[0,0,0])};
+  itens.forEach(it=>{const ks=Object.keys(it.a);if(!ks.length)return;o.pdvs++;ks.forEach(i=>{const s=sitC(it,i,av);o.t++;o[s==="ok"?"ok":s==="ag"?"ag":"nok"]++;o.k[i][0]++;if(s==="ok")o.k[i][1]++;if(s==="ag")o.k[i][2]++;});});return o;}
+const pctC=(ok,t,ag)=>t-ag>0?ok/(t-ag):null;
+const clsP=v=>v===null?"":v>=1?"ok":v>=.5?"am":"nok";
+function linhaC(rot,o,cls=""){const p=pctC(o.ok,o.t,o.ag);
+  return `<tr class="${cls}">${rot}<td>${fmt(o.pdvs)}</td><td class="b">${fmt(o.t)}</td><td class="pos">${fmt(o.ok)}</td><td class="neg">${fmt(o.nok)}</td><td class="meta">${fmt(o.ag)}</td><td class="${clsP(p)}">${p===null?"–":pct(p)}</td>${o.k.map(k=>{if(!k[0])return `<td class="rep">–</td>`;const q=pctC(k[1],k[0],k[2]);return `<td class="${clsP(q)}">${k[1]} de ${k[0]}</td>`;}).join("")}</tr>`;}
+const cabC=e=>`<thead><tr>${e.map(x=>`<th>${x}</th>`).join("")}<th>PDVs</th><th>Compromissos</th><th>✔ OK</th><th>✘ NOK</th><th>Aguardando</th><th>% cumprido</th>${KP.map(k=>`<th>${k}</th>`).join("")}</tr></thead>`;
+function gruposC(itens){const G={};itens.forEach(it=>{const g=G[it.g]=G[it.g]||{gv:it.g,itens:[],rn:{}};g.itens.push(it);(g.rn[it.s]=g.rn[it.s]||[]).push(it);});
+  return Object.values(G).sort((a,b)=>a.gv.localeCompare(b.gv,"pt-BR",{numeric:true}));}
+function txtC(i,gap,fp){return +i===1?`${pct(fp)} (GAP ${fmt(gap)})`:+i===2?"NOK":fmt(gap);}
+function valC(it,i,av){const s=sitC(it,i,av),a=it.a[i],e=av&&av.r[it.k]?av.r[it.k][i]:null;
+  return{s,antes:txtC(i,a[0],a[1]),agora:s==="ok"?"OK":s==="ag"?"Aguardando":s==="fora"?"Fora da base":"NOK"+(+i===2?"":" "+txtC(i,e[1],e[2]))};}
+
+function renderComp(){const el=$("comp");if(!el||!D)return;
+  const T=[...COMP_PUB.map(c=>({c,pub:true})),...COMPS.map(c=>({c,pub:false}))].sort((a,b)=>b.c.data.localeCompare(a.c.data)||b.c.criadoEm.localeCompare(a.c.criadoEm));
+  if(!T.length){el.innerHTML=`<div class="card"><h2>Compromissos por data</h2><div class="vazio">Nenhum compromisso salvo ainda.<br>No <b>Simulador</b>, marque os KPIs e clique em <b>💾 Salvar compromisso</b>.</div></div>`;return;}
+  let X=T.find(x=>x.c.id===CO.id);if(!X){X=T[0];CO.id=X.c.id;CO.av="";}
+  const c=X.c,ult=c.aval[c.aval.length-1]||null,av=(CO.av&&c.aval.find(a=>a.d===CO.av))||ult;
+  const gvs=uniq(c.itens.map(i=>i.g));if(!gvs.includes(CO.gv))CO.gv="Todos";
+  const daGv=c.itens.filter(i=>CO.gv==="Todos"||i.g===CO.gv),sts=uniq(daGv.map(i=>i.s));if(!sts.includes(CO.setor))CO.setor="Todos";
+  const I=daGv.filter(i=>CO.setor==="Todos"||i.s===CO.setor),tot=contaC(I,av),G=gruposC(I);
+  const cong=ult&&!mesmoMes(c)&&isoL(MOD)>c.data,semRes=!ult&&!mesmoMes(c)&&isoL(MOD)>c.data;
+  const chave=k=>{const j=k.lastIndexOf("|"),g=k.slice(0,j),s=k.slice(j+1);return(CO.gv==="Todos"||g===CO.gv)&&(CO.setor==="Todos"||s===CO.setor);};
+  const soma=(o,f,i)=>Object.entries(o||{}).filter(([k])=>chave(k)).reduce((a,[,v])=>a+f(v)[i],0);
+  let h=`<div class="card"><h2>Compromissos por data</h2><div class="datas noprint">${T.map(x=>{const o=contaC(x.c.itens,x.c.aval[x.c.aval.length-1]),p=pctC(o.ok,o.t,o.ag);return `<button data-id="${escH(x.c.id)}" class="${x.c.id===c.id?"ativo":""}">${brD(x.c.data)} · ${diaS(x.c.data)}<small>${o.t} KPIs · ${p===null?"aguardando":pct(p)+" OK"}${LEITOR?(x.pub?" · compartilhado":" · neste aparelho"):""}</small></button>`;}).join("")}</div>
+  <div class="filtros"><label>Gerente (GV)<select id="coGv">${opts(gvs,CO.gv)}</select></label><label>RN (Setor)<select id="coSt">${opts(sts,CO.setor)}</select></label>
+  <label>Ver resultado em<select id="coAv" ${c.aval.length?"":"disabled"}>${c.aval.length?c.aval.slice().reverse().map((a,j)=>`<option value="${a.d}" ${av===a?"selected":""}>${brD(a.d)}${j?"":" (último)"}</option>`).join(""):"<option>Aguardando dados</option>"}</select></label>
+  <span class="cont noprint"><button class="btn" id="coXls">📊 Excel</button> <button class="btn" id="coPr">🖨 Imprimir / PDF</button>${X.pub?"":` ${cong||semRes?`<button class="btn" id="coRe" title="Use se a planilha atual ainda traz o fechamento do mês do compromisso">🔄 Conferir com os dados atuais</button> `:""}<button class="btn" id="coDel">🗑 Excluir</button>`}</span></div>
+  <div class="nota">${av?`Resultado com a planilha salva em ${dt(av.mod)}.`:semRes?"Nenhum dado novo foi lido no mês deste compromisso.":"⏳ Aguardando uma planilha mais nova que a usada ao salvar. O resultado aparece sozinho."}${cong?" O mês virou e os KPIs recomeçaram, então o resultado ficou congelado.":""} Cada KPI marcado em um PDV conta como 1 compromisso.</div>
+  <div class="kpis">${KP.map((k,i)=>{const o=tot.k[i],p=pctC(o[1],o[0],o[2]),mt=soma(c.ag,v=>v.meta,i),r0=soma(c.ag,v=>v.real,i),r1=av?soma(av.ag,v=>v,i):null;
+    return `<div class="kpi"><div class="n">${k}</div><div class="v ${clsP(p)}" style="border-radius:4px">${o[0]?`${o[1]} de ${o[0]}`:"–"}</div><div class="s">${o[0]?(p===null?"aguardando dados":pct(p)+" cumprido"):"sem compromisso"}</div><div class="s meta" style="margin-top:4px">Real ${fmt(r0)}${r1===null?"":" → <b>"+fmt(r1)+"</b>"} · Meta ${fmt(mt)}<br>ATG ${mt?pct(r0/mt):"–"}${r1===null||!mt?"":" → <b>"+pct(r1/mt)+"</b>"}</div></div>`;}).join("")}</div></div>
+  <div class="card"><h2>1) Por GV</h2><div class="nota">Nas colunas de KPI: cumpridos de compromissados.</div><div class="wrap"><table>${cabC(["GV"])}<tbody>${G.map(g=>linhaC(`<td class="l">${escH(g.gv)}</td>`,contaC(g.itens,av))).join("")}${linhaC(`<td class="l">TOTAL</td>`,tot,"total")}</tbody></table></div></div>
+  <div class="card"><h2>2) Por RN (Setor)</h2><div class="wrap"><table>${cabC(["GV","RN (Setor)"])}<tbody>${G.map(g=>uniq(Object.keys(g.rn)).map((s,j)=>linhaC(`<td class="l ${j?"rep":""}">${escH(g.gv)}</td><td>${escH(s)}</td>`,contaC(g.rn[s],av),j?"":"novo")).join("")).join("")}${linhaC(`<td class="l">TOTAL</td><td></td>`,tot,"total")}</tbody></table></div></div>`;
+  const ST={ok:"✔ OK",nok:"✘ NOK",ag:"⏳ Aguardando",fora:"Fora da base"},ki=KP.indexOf(CO.kpi),b=CO.busca.toLowerCase();
+  const L=I.filter(it=>Object.keys(it.a).some(i=>(ki<0||+i===ki)&&(CO.st==="Todos"||ST[sitC(it,i,av)]===CO.st))&&(!b||String(it.n+" "+it.c).toLowerCase().includes(b)))
+    .sort((x,y)=>x.g.localeCompare(y.g)||x.s.localeCompare(y.s,"pt-BR",{numeric:true})||x.n.localeCompare(y.n,"pt-BR",{numeric:true}));
+  h+=`<div class="card"><h2>3) PDV a PDV</h2><div class="filtros noprint"><label>KPI<select id="coKp">${opts(KP,CO.kpi)}</select></label><label>Situação<select id="coSi">${opts(Object.values(ST),CO.st)}</select></label><label>Buscar PDV<input id="coBu" value="${escH(CO.busca)}" placeholder="nome ou código"></label><span class="cont">${L.length} PDVs</span></div>
+  <div class="wrap"><table><thead><tr><th>GV</th><th>RN (Setor)</th><th>PDV</th><th>Visita</th>${KP.map(k=>`<th>${k}</th>`).join("")}</tr></thead><tbody>${L.map(it=>`<tr><td class="l">${escH(it.g)}</td><td>${escH(it.s)}</td><td class="l">${escH(it.n)}</td><td>${escH(it.v)}</td>${KP.map((_,i)=>{if(!it.a[i])return `<td class="rep">–</td>`;const v=valC(it,i,av);return `<td class="${v.s==="ok"?"ok":v.s==="ag"?"am":"nok"}">${v.s==="ok"?"✔ ":v.s==="ag"?"⏳ ":"✘ "}${v.agora}<br><small class="sub">era ${v.antes}</small></td>`;}).join("")}</tr>`).join("")||`<tr><td colspan="${4+KP.length}">Nenhum PDV para os filtros</td></tr>`}</tbody></table></div></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll(".datas button").forEach(q=>q.onclick=()=>{CO.id=q.dataset.id;CO.av="";renderComp();});
+  const on=(id,k)=>$(id).onchange=e=>{CO[k]=e.target.value;if(k==="gv")CO.setor="Todos";renderComp();};
+  on("coGv","gv");on("coSt","setor");on("coAv","av");on("coKp","kpi");on("coSi","st");
+  $("coBu").oninput=e=>{CO.busca=e.target.value;clearTimeout(window._co);window._co=setTimeout(()=>{renderComp();const i=$("coBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  $("coPr").onclick=()=>window.print();$("coXls").onclick=()=>excelComp(c,I,G,av,tot);
+  const seg=async(fn,ok)=>{try{await mudarComps(fn);setSalvo(ok);}catch(e){alert("Não consegui salvar: "+e.message);}renderComp();};
+  if($("coDel"))$("coDel").onclick=()=>{if(confirm(`Excluir o compromisso de ${brD(c.data)} (${c.itens.length} PDVs)? Não dá para desfazer.`))seg(l=>{const j=l.findIndex(x=>x.id===c.id);if(j>=0)l.splice(j,1);},"Compromisso excluído");};
+  if($("coRe"))$("coRe").onclick=()=>{if(confirm("Conferir este compromisso com a planilha atual?\n\nFaça isso só se ela ainda traz o fechamento do mês do compromisso."))seg(l=>avaliar(l.filter(x=>x.id===c.id),true),"Compromisso conferido");};
+}
+async function excelComp(c,I,G,av,tot){const cab=["PDVs","Compromissos","OK","NOK","Aguardando","% cumprido",...KP.flatMap(k=>[k+" compromisso",k+" OK"])];
+  const lin=o=>{const p=pctC(o.ok,o.t,o.ag);return[o.pdvs,o.t,o.ok,o.nok,o.ag,p===null?"":p,...o.k.flatMap(k=>[k[0],k[1]])];};
+  const wb=XLSX.utils.book_new(),tit=[`Compromissos de ${brD(c.data)} · ${av?"resultado em "+brD(av.d):"aguardando dados novos"}`];
+  const add=(n,L,col,w)=>{const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=w;if(col>=0)for(let q=3;q<L.length;q++){const z=ws[XLSX.utils.encode_cell({r:q,c:col})];if(z&&z.t==="n")z.z="0.0%";}XLSX.utils.book_append_sheet(wb,ws,n);};
+  add("Por GV",[tit,[],["GV",...cab],...G.map(g=>[g.gv,...lin(contaC(g.itens,av))]),["TOTAL",...lin(tot)]],6,[{wch:22},...Array(18).fill({wch:13})]);
+  add("Por RN",[tit,[],["GV","RN (Setor)",...cab],...G.flatMap(g=>uniq(Object.keys(g.rn)).map(s=>[g.gv,s,...lin(contaC(g.rn[s],av))])),["TOTAL","",...lin(tot)]],7,[{wch:22},...Array(19).fill({wch:13})]);
+  add("PDVs",[tit,[],["GV","RN (Setor)","Cód.","PDV","Visita","KPI","Quando marcou","Resultado","Situação"],...I.flatMap(it=>Object.keys(it.a).map(i=>{const v=valC(it,i,av);return[it.g,it.s,it.c,it.n,it.v,KP[i],v.antes,v.agora,{ok:"Cumprido",nok:"Não cumprido",ag:"Aguardando",fora:"Fora da base"}[v.s]];}))],-1,[{wch:22},{wch:10},{wch:9},{wch:36},{wch:8},{wch:10},{wch:24},{wch:24},{wch:14}]);
+  await gravarArquivo(`Compromissos_${c.data}.xlsx`,new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));setSalvo("📤 Compromissos exportados em Downloads");}
+
 /* ---------- SIMULADOR ---------- */
 let SI={gv:"Todos",setor:"Todos",alvo:100,lgv:"Todos",lsetor:"Todos",visita:"Todos",prio:"Todas",status:"Com algum NOK",busca:"",sort:"gv",dir:1};
 function resumoSim(){
@@ -1050,7 +1197,7 @@ async function exportarTabela(tipo){
 }
 function renderSim(){
   const b=SI.busca.toLowerCase();
-  let L=D.pdvs.filter(p=>(SI.lgv==="Todos"||p.gv===SI.lgv)&&(SI.lsetor==="Todos"||p.setor===SI.lsetor)&&(SI.visita==="Todos"||p.visita===SI.visita)&&(SI.prio==="Todas"||p.prio===SI.prio||(SI.prio==="Sem prioridade"&&!p.prio))
+  let L=D.pdvs.filter(p=>(SI.lgv==="Todos"||p.gv===SI.lgv)&&(SI.lsetor==="Todos"||p.setor===SI.lsetor)&&(SI.visita==="Todos"||p.visita===SI.visita)&&(SI.prio==="Todas"||plPrio(p)===SI.prio)
     &&(SI.status==="Todos"||(SI.status==="Com algum NOK"?p.ok.some(x=>!x):SI.status==="Marcados"?KP.some((_,i)=>ganho(p,i)>0):SI.status==="NOK em POSITIV. c/ Scann disp."?(p.disp>0&&!p.ok[2]):!p.ok[KP.indexOf(SI.status.replace("NOK em ",""))]))
     &&(!b||(p.nome+" "+p.cod).toLowerCase().includes(b)));
   const sv=(p,c)=>c==="k1"?(p.ok[1]?1e15:p.gaps[1]):c==="k2"?(p.ok[2]?-1:p.disp):c.startsWith("k")?(p.ok[+c[1]]?1e9:p.gaps[+c[1]]):c==="ganho"?KP.reduce((s,_,i)=>s+ganho(p,i),0):p[c];
@@ -1062,9 +1209,9 @@ function renderSim(){
   <div class="filtros"><label>Resumo: Gerente (GV)<select id="siGv">${opts(D.gvs,SI.gv)}</select></label>
   <label>Resumo: Setor<select id="siSt">${opts(uniq(D.pdvs.filter(p=>SI.gv==="Todos"||p.gv===SI.gv).map(p=>p.setor)),SI.setor)}</select></label>
   <label>Alvo de ATG %<input id="siAl" type="number" min="1" max="200" value="${SI.alvo}"></label>
-  <span class="cont">${nMarc} PDV(s) com marcação &nbsp;<button class="btn" id="siExpImg" title="Uma imagem por setor (setores e dia de visita da lista abaixo)">🖼 Compromisso – Imagem</button> <button class="btn" id="siExpXls" title="Um Excel por setor (setores e dia de visita da lista abaixo)">📊 Compromisso – Excel</button> <button class="btn" id="siTabX" title="Tabela completa da lista abaixo (todos os filtros), sem separar por setor">📊 Tabela completa – Excel</button> <button class="btn" id="siTabI" title="Tabela completa da lista abaixo em uma única imagem">🖼 Tabela completa – Imagem</button> <button class="btn" id="siCsv">CSV</button> <button class="btn" id="siLimpa">Limpar marcações</button></span></div>
+  <span class="cont">${nMarc} PDV(s) com marcação &nbsp;<button class="btn forte" id="siSalva" title="Guarda as marcações com data, para conferir depois se viraram OK">💾 Salvar compromisso</button> <button class="btn" id="siExpImg" title="Uma imagem por setor (setores e dia de visita da lista abaixo)">🖼 Compromisso – Imagem</button> <button class="btn" id="siExpXls" title="Um Excel por setor (setores e dia de visita da lista abaixo)">📊 Compromisso – Excel</button> <button class="btn" id="siTabX" title="Tabela completa da lista abaixo (todos os filtros), sem separar por setor">📊 Tabela completa – Excel</button> <button class="btn" id="siTabI" title="Tabela completa da lista abaixo em uma única imagem">🖼 Tabela completa – Imagem</button> <button class="btn" id="siCsv">CSV</button> <button class="btn" id="siLimpa">Limpar marcações</button></span></div>
   <div id="siRes">${resumoSim()}</div>
-  <div class="nota">Marque a caixa ao lado do KPI. KPI já batido aparece OK automaticamente e a marcação é ignorada. TASK ganha as tasks que faltam no PDV; demais KPIs ganham 1 PDV. FAT mostra o GAP (Real − Meta); POSITIV. mostra os scann disponíveis. Clique no título da coluna para ordenar (FAT: maior GAP primeiro/menor; POSITIV.: por scann disponíveis). As marcações são salvas automaticamente no arquivo marcacoes_simulador.json, na pasta conectada.</div>
+  <div class="nota">Marque a caixa ao lado do KPI. KPI já batido aparece OK automaticamente e a marcação é ignorada. TASK ganha as tasks que faltam no PDV; demais KPIs ganham 1 PDV. FAT mostra o GAP (Real − Meta); POSITIV. mostra os scann disponíveis. Clique no título da coluna para ordenar (FAT: maior GAP primeiro/menor; POSITIV.: por scann disponíveis). ${DIR?"As marcações são salvas automaticamente no arquivo marcacoes_simulador.json, na pasta conectada.":"As marcações ficam salvas neste navegador."} Para acompanhar o resultado, clique em 💾 Salvar compromisso e veja na aba Compromissos.</div>
   <div class="filtros"><label>Lista: GV<select id="slGv">${opts(D.gvs,SI.lgv)}</select></label>
   <label>Lista: Setor<select id="slSt">${opts(uniq(D.pdvs.filter(p=>SI.lgv==="Todos"||p.gv===SI.lgv).map(p=>p.setor)),SI.lsetor)}</select></label>
   <label>Visita<select id="slVi">${opts(D.visitas,SI.visita)}</select></label>
@@ -1091,6 +1238,7 @@ function renderSim(){
     if(c.dataset.i==="T")mk.todos=c.checked;else mk.m[+c.dataset.i]=c.checked;
     if(mk.m.some(x=>x)||mk.todos)MARK[k]=mk;else delete MARK[k];salvar();renderSim();renderOport();});
   document.getElementById("siLimpa").onclick=()=>{if(confirm("Limpar todas as marcações?")){MARK={};salvar();renderSim();renderOport();}};
+  document.getElementById("siSalva").onclick=abrirSalvarComp;
   document.getElementById("siExpImg").onclick=()=>exportarCompromisso("img");
   document.getElementById("siExpXls").onclick=()=>exportarCompromisso("xlsx");
   document.getElementById("siTabX").onclick=()=>exportarTabela("xlsx");
