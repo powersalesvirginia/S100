@@ -110,6 +110,9 @@ body.leitor #btPasta,body.leitor #btAtu,body.leitor #btPub,body.leitor label.fil
 .caixa .erro{color:#9C0006;font-weight:600;min-height:18px;margin:6px 0}
 .caixa .dica{font-size:12px;color:#666;font-weight:400}
 .caixa .acoes{display:flex;gap:8px;flex-wrap:wrap}
+.flg{display:inline-block;margin-left:6px;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap;background:#1F4E78;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.flg.f{background:#fff;color:#006100;box-shadow:inset 0 0 0 1px #2E7D32}
+.plres span.cp{background:#1F4E78;color:#fff}.plres span.cf{background:#fff;color:#006100;box-shadow:inset 0 0 0 1px #2E7D32}
 .exp{display:inline-block;position:relative;text-align:left}
 .exp>summary{list-style:none;display:inline-block}.exp>summary::-webkit-details-marker{display:none}
 .exp[open]>summary{background:var(--claro)}
@@ -429,11 +432,18 @@ function agrega(filtroP,filtroM){
 function renderTudo(){renderResumo();renderChegada();renderOport();renderSim();renderComp();renderLN();renderRGB();renderMP();renderPlan();}
 
 /* ---------- PLANIFICADOR ---------- */
+// compromisso salvo mais recente de cada PDV e KPI, do mês dos dados em diante (os KPIs recomeçam a cada mês)
+let PLC={k:{},c:{}};
+function plMapa(){PLC={k:{},c:{}};if(!MOD)return;const mes=isoL(MOD).slice(0,7);
+  [...COMP_PUB,...COMPS].filter(c=>c.data.slice(0,7)>=mes).sort((a,b)=>a.data.localeCompare(b.data)||a.seq-b.seq).forEach(c=>c.itens.forEach(it=>Object.keys(it.a).forEach(i=>{(PLC.k[it.k]=PLC.k[it.k]||{})[i]=c.data;(PLC.c[it.c]=PLC.c[it.c]||{})[i]=c.data;})));}
+const plComp=(p,i)=>{const o=PLC.k[p.key]||PLC.c[p.cod];return o&&o[i]?o[i].slice(8)+"/"+o[i].slice(5,7):"";};
+const plFlag=(p,i)=>{const d=plComp(p,i);return !d?"":p.ok[i]?`Cumprido · ${d}`:`Compromisso ${d}`;};
+const plPend=p=>KP.some((_,i)=>!p.ok[i]&&plComp(p,i)),plCump=p=>KP.some((_,i)=>p.ok[i]&&plComp(p,i));
 let PLF={gv:[],setor:[],visita:[],prio:[],status:["Com algum NOK"],modo:"qualquer",busca:"",skus:true,_open:""};
-const PLST=()=>["Com algum NOK","100% OK",...KP.map(k=>"NOK em "+k),"NOK em POSITIV. c/ Scann disp."];
+const PLST=()=>["Com algum NOK","100% OK",...KP.map(k=>"NOK em "+k),"NOK em POSITIV. c/ Scann disp.","Compromisso pendente","Compromisso cumprido"];
 const plIn=(arr,v)=>!arr.length||arr.includes(String(v));
 const plPrio=p=>["Alta","Média","Baixa"].includes(p.prio)?p.prio:"Sem prioridade";
-function plCond(p,c){if(c==="Com algum NOK")return p.ok.some(x=>!x);if(c==="100% OK")return p.ok.every(x=>x);if(c==="NOK em POSITIV. c/ Scann disp.")return !p.ok[2]&&p.disp>0;const i=KP.indexOf(c.replace("NOK em ",""));return i>=0?!p.ok[i]:true;}
+function plCond(p,c){if(c==="Compromisso pendente")return plPend(p);if(c==="Compromisso cumprido")return plCump(p);if(c==="Com algum NOK")return p.ok.some(x=>!x);if(c==="100% OK")return p.ok.every(x=>x);if(c==="NOK em POSITIV. c/ Scann disp.")return !p.ok[2]&&p.disp>0;const i=KP.indexOf(c.replace("NOK em ",""));return i>=0?!p.ok[i]:true;}
 function plStatusOk(p){const s=PLF.status;if(!s.length)return true;return PLF.modo==="todos"?s.every(c=>plCond(p,c)):s.some(c=>plCond(p,c));}
 const plTxt=(arr,t="Todos")=>!arr.length?t:arr.length<=2?arr.join(", "):arr.length+" selecionados";
 function plDesc(comGV){const F=PLF;return[comGV&&F.gv.length?"GV: "+F.gv.join(", "):"",comGV&&F.setor.length?"Setor: "+F.setor.join(", "):"",F.visita.length?"Visita: "+F.visita.join(", "):"",F.prio.length?"Prioridade: "+F.prio.join(", "):"",F.status.length?"Status: "+F.status.join(F.modo==="todos"?" E ":" OU "):"",F.busca?"Busca: "+F.busca:""].filter(x=>x).join(" · ");}
@@ -452,24 +462,27 @@ function plSkus(p,i){const src=i===3?D.mp:i===4?D.rgb:i===5?D.ln:null;if(!src)re
   return a.slice().sort((x,y)=>String(x[1]).localeCompare(String(y[1]),"pt-BR",{numeric:true})).map(s=>`<span class="chip"><b>${s[1]}</b>${s[0]?" · "+s[0]:""}</span>`).join(" ");}
 function plOpcoes(){const F=PLF;const setores=uniq(D.pdvs.filter(p=>plIn(F.gv,p.gv)).map(p=>String(p.setor)));const visitas=uniq(D.pdvs.filter(p=>plIn(F.gv,p.gv)&&plIn(F.setor,p.setor)).map(p=>p.visita));return{setores,visitas};}
 function plPoda(){const o=plOpcoes();PLF.setor=PLF.setor.filter(s=>o.setores.includes(s));const o2=plOpcoes();PLF.visita=PLF.visita.filter(v=>o2.visitas.includes(v));}
-function renderPlan(){const el=document.getElementById("plan");if(!el||!D)return;const F=PLF;
+function renderPlan(){const el=document.getElementById("plan");if(!el||!D)return;const F=PLF;plMapa();
   const {setores,visitas}=plOpcoes();const L=plFiltrados(true);
   L.sort((a,c)=>a.gv.localeCompare(c.gv)||String(a.setor).localeCompare(String(c.setor),"pt-BR",{numeric:true})||a.visita.localeCompare(c.visita)||a.nome.localeCompare(c.nome));
   const full=L.filter(p=>p.ok.every(x=>x)).length,pos=L.filter(p=>!p.ok[2]&&p.disp>0).length;const desc=plDesc(true);
+  const qC=ok=>L.reduce((a,p)=>a+KP.filter((_,i)=>p.ok[i]===ok&&plComp(p,i)).length,0),cpP=qC(false),cpF=qC(true);
   let h=`<div class="card"><h2>Planificador por PDV – KPIs e GAPs</h2>
   <div class="filtros noprint">${msBox("plGv","Gerente (GV)",D.gvs,F.gv)}${msBox("plSt","Setor",setores,F.setor)}${msBox("plVi","Visita",visitas,F.visita)}${msBox("plPr","Prioridade",["Alta","Média","Baixa","Sem prioridade"],F.prio,"Todas")}${msBox("plSa","Status",PLST(),F.status)}
   <label>Combinar status<select id="plMo"><option value="qualquer" ${F.modo==="qualquer"?"selected":""}>Qualquer um (OU)</option><option value="todos" ${F.modo==="todos"?"selected":""}>Todos ao mesmo tempo (E)</option></select></label>
   <label>Buscar PDV<input id="plBu" value="${F.busca}" placeholder="nome ou código"></label>
   <label>SKUs comprados<select id="plSk"><option value="1" ${F.skus?"selected":""}>Mostrar</option><option value="0" ${F.skus?"":"selected"}>Ocultar</option></select></label>
-  <span class="cont"><button class="btn" id="plPrint">🖨 Imprimir / PDF</button> <button class="btn" id="plZh" title="Uma página por Setor que abre no navegador do celular, com menu de visitas e índice que funcionam com toque">📱 ZIP por Setor – Celular</button> <button class="btn" id="plZp" title="Um PDF por Setor (A4, cartões em sequência), em um ZIP">📦 ZIP por Setor – PDF</button> <button class="btn" id="plZi" title="Uma imagem por Setor, em um ZIP">📦 ZIP por Setor – Imagens</button> <button class="btn" id="plZx" title="Um Excel por Setor, em um ZIP">📦 ZIP por Setor – Excel</button></span></div>
-  <div class="nota">✔ OK = KPI batido · vermelho = KPI não batido, com o GAP (o que falta no PDV). Filtros permitem marcar vários itens.${desc?" Filtro: "+desc+".":""} ${hoje()}</div>
-  <div class="plres"><span style="background:#F2F2F2">${fmt(L.length)} PDVs</span><span class="ok">${fmt(full)} 100% OK</span><span class="nok">${fmt(L.length-full)} com NOK</span>${KP.map((k,i)=>`<span class="nok">${k}: ${fmt(L.filter(p=>!p.ok[i]).length)} NOK</span>`).join("")}<span class="am">NOK POSITIV. c/ scann disp.: ${fmt(pos)}</span></div>
+  <span class="cont">${menuExp("plExp","📤 Exportar",[
+    {t:"PLANIFICADOR - SETOR",d:"Um arquivo por setor, todos em um ZIP, com os filtros atuais.",i:[["h","📱 Celular (página com menu)"],["p","📄 PDF (com índice)"],["i","🖼 Imagem"],["x","📊 Excel"]]},
+    {t:"TABELA COMPLETA",d:"Os PDVs da tela em um arquivo só.",i:[["tx","📊 Excel"],["pr","🖨 Imprimir / PDF"]]}])}</span></div>
+  <div class="nota">✔ OK = KPI batido · vermelho = KPI não batido, com o GAP (o que falta no PDV) · <b>🎯 Compromisso</b> = KPI com compromisso salvo, e a data. Filtros permitem marcar vários itens.${desc?" Filtro: "+desc+".":""} ${hoje()}</div>
+  <div class="plres"><span style="background:#F2F2F2">${fmt(L.length)} PDVs</span><span class="ok">${fmt(full)} 100% OK</span><span class="nok">${fmt(L.length-full)} com NOK</span>${KP.map((k,i)=>`<span class="nok">${k}: ${fmt(L.filter(p=>!p.ok[i]).length)} NOK</span>`).join("")}<span class="am">NOK POSITIV. c/ scann disp.: ${fmt(pos)}</span>${cpP+cpF?`<span class="cp">🎯 ${fmt(cpP)} compromisso(s) pendente(s)</span><span class="cf">🎯 ${fmt(cpF)} cumprido(s)</span>`:""}</div>
   <div class="plcards">`;
   let last="";
   L.forEach(p=>{const grp=p.gv+" · Setor "+p.setor;if(grp!==last){h+=`<div class="lnsep">${grp}</div>`;last=grp;}
     const nok=p.ok.filter(x=>!x).length,c=nok===0?"ok":nok<=2?"am":"nok";
     h+=`<div class="plcard pl-${c}"><div class="plhead"><div><div class="lnnome">${p.nome}</div><div class="lnsub">Setor ${p.setor} · Visita ${p.visita||"–"}${p.prio?" · Prioridade "+p.prio:""}</div></div><div class="lnqt ${c}"><b>${6-nok}/6</b><span>${nok?nok+" NOK":"100% OK"}</span></div></div><table class="pltab">`;
-    KP.forEach((k,i)=>{h+=`<tr><th>${k}</th><td class="${p.ok[i]?"ok":"nok"}">${p.ok[i]?"✔ OK":"✘ "+plGap(p,i)}</td></tr>`;
+    KP.forEach((k,i)=>{h+=`<tr><th>${k}</th><td class="${p.ok[i]?"ok":"nok"}">${p.ok[i]?"✔ OK":"✘ "+plGap(p,i)}${plComp(p,i)?` <span class="flg ${p.ok[i]?"f":""}">🎯 ${plFlag(p,i)}</span>`:""}</td></tr>`;
       if(F.skus&&i>=3){const s=plSkus(p,i);if(s)h+=`<tr class="plsk"><td colspan="2">${s}</td></tr>`;}});
     h+=`</table></div>`;});
   if(!L.length)h+=`<div class="lnsep">Nenhum PDV para os filtros</div>`;
@@ -478,11 +491,7 @@ function renderPlan(){const el=document.getElementById("plan");if(!el||!D)return
   document.getElementById("plMo").onchange=e=>{F.modo=e.target.value;renderPlan();};
   document.getElementById("plSk").onchange=e=>{F.skus=e.target.value==="1";renderPlan();};
   document.getElementById("plBu").oninput=e=>{F.busca=e.target.value;clearTimeout(window._pl);window._pl=setTimeout(()=>{renderPlan();const i=document.getElementById("plBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
-  document.getElementById("plPrint").onclick=()=>window.print();
-  document.getElementById("plZi").onclick=()=>plExportarZip("img");
-  document.getElementById("plZx").onclick=()=>plExportarZip("xlsx");
-  document.getElementById("plZp").onclick=()=>plExportarZip("pdf");
-  document.getElementById("plZh").onclick=()=>plExportarZip("html");
+  const ex=t=>()=>plExportarZip(t);ligarMenu("plExp",{h:ex("html"),p:ex("pdf"),i:ex("img"),x:ex("xlsx"),tx:plTabela,pr:()=>window.print()});
 }
 
 /* ---------- PLANIFICADOR: ZIP por Setor ---------- */
@@ -513,19 +522,21 @@ async function plImagens(g,desc,opt){
       txt(fit(p.nome,LW-130,14,1),PAD+14,y+16,"#1F4E78",14,1);txt(`Visita ${p.visita||"–"}${p.prio?" · Prioridade "+p.prio:""}`,PAD+14,y+34,"#666",11);
       box(PAD+LW-96,y+8,86,32,cs[1]);txt(`${6-nok}/6`,PAD+LW-53,y+18,cs[2],14,1,"center");txt(nok?nok+" NOK":"100% OK",PAD+LW-53,y+32,cs[2],10,1,"center");
       let ly=y+46;b.linhas.forEach(l=>{const lh=RH+l.sk.length*15;box(PAD+10,ly,KW,lh-2,"#F2F4F8");txt(l.k,PAD+16,ly+RH/2,"#1F4E78",12,1);
-        box(PAD+10+KW+2,ly,LW-KW-22,RH-2,l.ok?"#C6EFCE":"#FFC7CE");txt(fit(l.t,LW-KW-34,12,1),PAD+KW+20,ly+RH/2-1,l.ok?"#006100":"#9C0006",12,1);
+        box(PAD+10+KW+2,ly,LW-KW-22,RH-2,l.ok?"#C6EFCE":"#FFC7CE");const fl=plFlag(p,l.i);let fw=0;
+        if(fl){x.font=F(11,1);fw=x.measureText(fl).width+16;const fx=PAD+LW-10-fw-4;if(l.ok){box(fx,ly+3,fw,RH-8,"#2E7D32");box(fx+1,ly+4,fw-2,RH-10,"#FFFFFF");}else box(fx,ly+3,fw,RH-8,"#1F4E78");txt(fl,fx+8,ly+RH/2-1,l.ok?"#006100":"#FFFFFF",11,1);fw+=8;}
+        txt(fit(l.t,LW-KW-34-fw,12,1),PAD+KW+20,ly+RH/2-1,l.ok?"#006100":"#9C0006",12,1);
         l.sk.forEach((s,j)=>txt(s,PAD+KW+20,ly+RH+6+j*15,"#1E5E20",11,0));ly+=lh;});
       y+=b.h+8;});
-    txt("✔ OK = KPI batido · ✘ = não batido, com o GAP (o que falta no PDV).",PAD,y+12,"#7F7F7F",11);
+    txt("✔ OK = KPI batido · ✘ = não batido, com o GAP (o que falta no PDV) · Etiqueta = KPI com compromisso salvo, e a data.",PAD,y+12,"#7F7F7F",11);
     out.push(opt&&opt.canvas?{c,W,H,pdvs:bl.map(b=>b.p.nome)}:await new Promise(r=>c.toBlob(r,"image/png")));}
   return out;}
 function plExcel(g,desc){
-  const L=[[`Planificador · Setor ${g.setor}`],[`${g.gv}${desc?" · "+desc:""} · ${g.itens.length} PDVs · ${hoje()}`],[],["Cód.","PDV","GV","Setor","Visita","Prioridade","KPIs OK",...KP,...(PLF.skus?["SKUs MP","SKUs RGB","SKUs LN"]:[])]];
-  g.itens.forEach(p=>L.push([p.cod,p.nome,p.gv,p.setor,p.visita,p.prio||"",`${p.ok.filter(v=>v).length}/6`,...KP.map((k,i)=>p.ok[i]?"OK":plGap(p,i)),...(PLF.skus?[3,4,5].map(i=>plSkuTxt(p,i).join("\n")):[])]));
-  L.push([],["OK = KPI batido · demais = GAP (o que falta no PDV)"]);
-  const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=[{wch:9},{wch:34},{wch:16},{wch:7},{wch:8},{wch:13},{wch:8},{wch:28},{wch:30},{wch:30},{wch:16},{wch:16},{wch:16},...(PLF.skus?[{wch:40},{wch:40},{wch:40}]:[])];
-  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+g.itens.length,c:12+(PLF.skus?3:0)}})};
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).slice(0,31));
+  const L=[[`Planificador · Setor ${g.setor}`],[`${g.gv}${desc?" · "+desc:""} · ${g.itens.length} PDVs · ${hoje()}`],[],["Cód.","PDV","GV","Setor","Visita","Prioridade","KPIs OK",...KP,"Compromissos",...(PLF.skus?["SKUs MP","SKUs RGB","SKUs LN"]:[])]];
+  g.itens.forEach(p=>L.push([p.cod,p.nome,p.gv,p.setor,p.visita,p.prio||"",`${p.ok.filter(v=>v).length}/6`,...KP.map((k,i)=>p.ok[i]?"OK":plGap(p,i)),KP.map((k,i)=>plComp(p,i)?`${k} ${plComp(p,i)} (${p.ok[i]?"cumprido":"pendente"})`:"").filter(v=>v).join("\n"),...(PLF.skus?[3,4,5].map(i=>plSkuTxt(p,i).join("\n")):[])]));
+  L.push([],["OK = KPI batido · demais = GAP (o que falta no PDV) · Compromissos = KPIs com compromisso salvo, e a data"]);
+  const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=[{wch:9},{wch:34},{wch:16},{wch:7},{wch:8},{wch:13},{wch:8},{wch:28},{wch:30},{wch:30},{wch:16},{wch:16},{wch:16},{wch:28},...(PLF.skus?[{wch:40},{wch:40},{wch:40}]:[])];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+g.itens.length,c:13+(PLF.skus?3:0)}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).replace(/[\\/?*\[\]:]/g,"-").slice(0,31));
   return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
 function carregarJsPDF(){return new Promise((ok,er)=>{if(window.jspdf)return ok(window.jspdf.jsPDF);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.onload=()=>ok(window.jspdf.jsPDF);s.onerror=()=>er(new Error("Não consegui carregar o gerador de PDF (sem internet?)."));document.head.appendChild(s);});}
 async function plPdf(g,desc){const jsPDF=await carregarJsPDF();const pgs=await plImagens(g,desc,{maxH:1075,canvas:true});
@@ -559,9 +570,9 @@ async function plPdf(g,desc){const jsPDF=await carregarJsPDF();const pgs=await p
       if(it.h){doc.setFillColor(242,244,248);doc.rect(x,yy-fs,cw-8,rh-1,"F");doc.setFont("helvetica","bold");doc.setFontSize(fs);doc.setTextColor(31,78,120);doc.text(`Visita ${it.h}`,x+3,yy);doc.text(`pág. ${pgVis[it.h]}`,x+cw-12,yy,{align:"right"});doc.link(x,yy-fs,cw-8,rh,{pageNumber:pgVis[it.h]});return;}
       const p=it.p,pg=pgPdv[p.nome],cl=corP(p);doc.setFillColor(...cl);doc.rect(x+2,yy-fs*0.72,fs*0.7,fs*0.7,"F");
       doc.setFont("helvetica","bold");doc.setFontSize(fs);doc.setTextColor(47,85,151);const suf=`${pg}`;doc.text(suf,x+cw-12,yy,{align:"right"});
-      doc.setFont("helvetica","normal");doc.setTextColor(30,30,30);let nm=p.nome;const mw=cw-30-doc.getTextWidth(suf)-fs;while(nm.length>3&&doc.getTextWidth(nm)>mw)nm=nm.slice(0,-1);if(nm!==p.nome)nm=nm.slice(0,-1)+"…";
-      doc.text(nm,x+fs+4,yy);doc.setDrawColor(225,225,225);doc.line(x,yy+3,x+cw-10,yy+3);doc.link(x,yy-fs,cw-8,rh,{pageNumber:pg});});
-    doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(120,120,120);doc.text("Número à direita = página do cartão. Quadrado: verde = 100% OK · amarelo = 1-2 NOK · vermelho = 3+ NOK.",M,PH-12);rodape(ip+1);}
+      doc.setFont("helvetica","normal");doc.setTextColor(30,30,30);let nm=p.nome;const mw=cw-38-doc.getTextWidth(suf)-fs;while(nm.length>3&&doc.getTextWidth(nm)>mw)nm=nm.slice(0,-1);if(nm!==p.nome)nm=nm.slice(0,-1)+"…";
+      doc.text(nm,x+fs+4,yy);if(plPend(p)){doc.setFillColor(31,78,120);doc.circle(x+fs+4+doc.getTextWidth(nm)+fs*0.6,yy-fs*0.33,fs*0.28,"F");}doc.setDrawColor(225,225,225);doc.line(x,yy+3,x+cw-10,yy+3);doc.link(x,yy-fs,cw-8,rh,{pageNumber:pg});});
+    doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(120,120,120);doc.text("Número à direita = página do cartão. Quadrado: verde = 100% OK · amarelo = 1-2 NOK · vermelho = 3+ NOK. Ponto azul = compromisso pendente.",M,PH-12);rodape(ip+1);}
   try{if(doc.outline){temVis&&vis.forEach(v=>doc.outline.add(null,`Visita ${v}`,{pageNumber:pgVis[v]}));doc.outline.add(null,"Índice",{pageNumber:1});}}catch(e){}
   const k=PW/760;
   pgs.forEach((p,i)=>{const n=nIdx+1+i;doc.addPage("a4","portrait");doc.addImage(p.c.toDataURL("image/jpeg",0.9),"JPEG",0,0,PW,p.H*k);
@@ -574,42 +585,45 @@ function plHtmlSetor(g,desc){const esc=s=>String(s).replace(/&/g,"&amp;").replac
   const vis=[...new Set(g.itens.map(p=>p.visita||"–"))];const temVis=vis.length>1;const vid=v=>"v-"+String(v).replace(/[^\w]/g,"");const pid=p=>"p-"+String(p.cod||p.nome).replace(/[^\w]/g,"");
   const cor=p=>{const n=p.ok.filter(x=>!x).length;return n===0?"ok":n<=2?"am":"nok";};const ok=g.itens.filter(p=>p.ok.every(x=>x)).length;
   const sk=(p,i)=>{if(!PLF.skus||i<3)return "";const a=plSkuTxt(p,i);return a.length?`<tr class="sk"><td colspan="2">${a.map(s=>`<span>${esc(s)}</span>`).join(" ")}</td></tr>`:"";};
-  const card=p=>{const n=p.ok.filter(x=>!x).length,c=cor(p);return `<div class="cd ${c}" id="${pid(p)}"><div class="hd"><div><b>${esc(p.nome)}</b><small>Visita ${esc(p.visita||"–")}${p.prio?" · Prioridade "+esc(p.prio):""}</small></div><div class="qt ${c}"><b>${6-n}/6</b><small>${n?n+" NOK":"100% OK"}</small></div></div><table>${KP.map((k,i)=>`<tr><th>${k}</th><td class="${p.ok[i]?"ok":"nok"}">${p.ok[i]?"✔ OK":"✘ "+esc(plGap(p,i))}</td></tr>${sk(p,i)}`).join("")}</table><a class="up" href="#indice">↑ índice</a></div>`;};
+  const card=p=>{const n=p.ok.filter(x=>!x).length,c=cor(p);return `<div class="cd ${c}" id="${pid(p)}"><div class="hd"><div><b>${esc(p.nome)}</b><small>Visita ${esc(p.visita||"–")}${p.prio?" · Prioridade "+esc(p.prio):""}</small></div><div class="qt ${c}"><b>${6-n}/6</b><small>${n?n+" NOK":"100% OK"}</small></div></div><table>${KP.map((k,i)=>`<tr><th>${k}</th><td class="${p.ok[i]?"ok":"nok"}">${p.ok[i]?"✔ OK":"✘ "+esc(plGap(p,i))}${plComp(p,i)?` <span class="fg ${p.ok[i]?"f":""}">🎯 ${plFlag(p,i)}</span>`:""}</td></tr>${sk(p,i)}`).join("")}</table><a class="up" href="#indice">↑ índice</a></div>`;};
   const css=`*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;color:#222;background:#F4F6F9}header{background:#1F4E78;color:#fff;padding:12px 14px}header h1{margin:0;font-size:18px}header p{margin:4px 0 0;font-size:12px;opacity:.9}
 nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #1F4E78;padding:8px;display:flex;gap:6px;overflow-x:auto;white-space:nowrap}nav a{flex:0 0 auto;text-decoration:none;background:#D9E1F2;color:#1F4E78;font-weight:700;border-radius:16px;padding:7px 12px;font-size:14px}nav a.ix{background:#1F4E78;color:#fff}
 main{padding:10px}h2{color:#1F4E78;font-size:16px;margin:16px 0 8px;border-bottom:2px solid #1F4E78;padding-bottom:3px;scroll-margin-top:60px}
-.ix{list-style:none;padding:0;margin:0;background:#fff;border-radius:6px;border:1px solid #ddd}.ix li a{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid #eee;text-decoration:none;color:#222}.ix li a i{width:12px;height:12px;border-radius:2px;display:inline-block;margin-right:6px;flex:0 0 auto;margin-top:3px}.ix li a span{flex:1}.ix li a em{font-style:normal;font-weight:700;color:#2F5597}
+ul.ix{list-style:none;padding:0;margin:0;background:#fff;border-radius:6px;border:1px solid #ddd}.ix li a{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid #eee;text-decoration:none;color:#222}.ix li a i{width:12px;height:12px;border-radius:2px;display:inline-block;margin-right:6px;flex:0 0 auto;margin-top:3px}.ix li a span{flex:1}.ix li a em{font-style:normal;font-weight:700;color:#2F5597}
 .cd{background:#fff;border:1px solid #ddd;border-left:6px solid #2E7D32;border-radius:6px;padding:10px;margin:0 0 10px;scroll-margin-top:60px}.cd.am{border-left-color:#C9A100}.cd.nok{border-left-color:#C00000}
 .hd{display:flex;justify-content:space-between;gap:8px}.hd b{color:#1F4E78}.hd small{display:block;color:#666;font-size:12px;margin-top:2px}.qt{border-radius:6px;padding:3px 8px;text-align:center;min-width:64px}.qt b{display:block;font-size:18px;color:inherit}
 .ok{background:#C6EFCE;color:#006100}.am{background:#FFEB9C;color:#9C5700}.nok{background:#FFC7CE;color:#9C0006}.cd.ok,.cd.am,.cd.nok{background:#fff;color:#222}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th{text-align:left;background:#F2F4F8;color:#1F4E78;width:84px;padding:6px;border-bottom:2px solid #fff}td{padding:6px 8px;font-weight:600;border-bottom:2px solid #fff}
+.fg{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;background:#1F4E78;color:#fff;white-space:nowrap}.fg.f{background:#fff;color:#006100;box-shadow:inset 0 0 0 1px #2E7D32}
 tr.sk td{background:#FAFAFA;color:#1E5E20;font-weight:400;font-size:12px}tr.sk span{display:inline-block;background:#EAF4EA;border:1px solid #C6EFCE;border-radius:10px;padding:1px 7px;margin:2px 2px 0 0}
 .up{display:block;text-align:right;font-size:12px;color:#2F5597;margin-top:6px;text-decoration:none}`;
-  let ixh="";vis.forEach(v=>{if(temVis)ixh+=`<li style="background:#F2F4F8"><a href="#${vid(v)}"><b style="color:#1F4E78">Visita ${esc(v)}</b><em>ir ›</em></a></li>`;g.itens.filter(p=>(p.visita||"–")===v).forEach(p=>{const c=cor(p);ixh+=`<li><a href="#${pid(p)}"><i class="${c}"></i><span>${esc(p.nome)}</span><em>${6-p.ok.filter(x=>!x).length}/6 ›</em></a></li>`;});});
+  let ixh="";vis.forEach(v=>{if(temVis)ixh+=`<li style="background:#F2F4F8"><a href="#${vid(v)}"><b style="color:#1F4E78">Visita ${esc(v)}</b><em>ir ›</em></a></li>`;g.itens.filter(p=>(p.visita||"–")===v).forEach(p=>{const c=cor(p);ixh+=`<li><a href="#${pid(p)}"><i class="${c}"></i><span>${esc(p.nome)}${plPend(p)?" 🎯":""}</span><em>${6-p.ok.filter(x=>!x).length}/6 ›</em></a></li>`;});});
   let body="";vis.forEach(v=>{body+=`<h2 id="${vid(v)}">Visita ${esc(v)}</h2>`;g.itens.filter(p=>(p.visita||"–")===v).forEach(p=>body+=card(p));});
   const h=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Planificador Setor ${esc(g.setor)}</title><style>${css}</style></head><body>
 <header id="topo"><h1>Planificador · Setor ${esc(g.setor)}</h1><p>${esc(g.gv)} · ${g.itens.length} PDVs · ${ok} 100% OK${desc?" · "+esc(desc):""} · ${hoje()}</p></header>
 <nav><a class="ix" href="#indice">☰ Índice</a>${temVis?vis.map(v=>`<a href="#${vid(v)}">${esc(v)}</a>`).join(""):""}</nav>
-<main><h2 id="indice">PDVs deste arquivo – toque para abrir</h2><ul class="ix">${ixh}</ul>${body}<p style="font-size:11px;color:#777">✔ OK = KPI batido · ✘ = não batido, com o GAP (o que falta no PDV).</p></main></body></html>`;
+<main><h2 id="indice">PDVs deste arquivo – toque para abrir</h2><ul class="ix">${ixh}</ul>${body}<p style="font-size:11px;color:#777">✔ OK = KPI batido · ✘ = não batido, com o GAP (o que falta no PDV) · 🎯 = KPI com compromisso salvo, e a data. No índice, 🎯 = PDV com compromisso pendente.</p></main></body></html>`;
   return new Blob([h],{type:"text/html;charset=utf-8"});}
-async function plExportarZip(tipo){
-  const F=PLF;const L=plFiltrados(true);const G={};L.forEach(p=>{const k=p.gv+"|"+p.setor;(G[k]=G[k]||{gv:p.gv,setor:p.setor,itens:[]}).itens.push(p);});
+const plNome=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
+const plSufixo=()=>(PLF.gv.length===1?"_"+plNome(PLF.gv[0]):"")+(PLF.visita.length===1?"_Visita_"+plNome(PLF.visita[0]):"");
+const plOrdem=(a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome);
+function plExportarZip(tipo){return comExp(async()=>{
+  plMapa();const F=PLF,G={};plFiltrados(true).forEach(p=>{const k=p.gv+"|"+p.setor;(G[k]=G[k]||{gv:p.gv,setor:p.setor,itens:[]}).itens.push(p);});
   const grupos=Object.values(G).sort((a,b)=>(a.gv+a.setor).localeCompare(b.gv+b.setor,"pt-BR",{numeric:true}));
   if(!grupos.length){alert("Nenhum PDV para os filtros atuais.");return;}
-  grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
-  const desc=plDesc(false);
-  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");const dia=isoL(Date.now());
-  const nomeZip=`Planificador_por_Setor_${F.gv.length===1?limpa(F.gv[0])+"_":""}${F.visita.length===1?"Visita_"+limpa(F.visita[0])+"_":""}${({img:"Imagens",pdf:"PDF",html:"Celular",xlsx:"Excel"})[tipo]}_${dia}.zip`;
-  if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${({img:"imagem",pdf:"PDF",html:"página para celular (HTML)",xlsx:"Excel"})[tipo]}, um por Setor, em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
-  let handle=null;if(window.showSaveFilePicker){try{handle=await window.showSaveFilePicker({suggestedName:nomeZip,types:[{description:"Arquivo ZIP",accept:{"application/zip":[".zip"]}}]});}catch(e){if(e.name==="AbortError")return;}}
-  try{const JSZip=await carregarJSZip();const z=new JSZip();
-    for(const g of grupos){setSalvo(`Gerando Setor ${g.setor}…`);const base=`Planificador_Setor_${limpa(g.setor)}_${limpa(g.gv)}${F.visita.length===1?"_Visita_"+limpa(F.visita[0]):""}`;
-      if(tipo==="html"){z.file(base+".html",plHtmlSetor(g,desc));}else if(tipo==="pdf"){z.file(base+".pdf",await plPdf(g,desc));}else if(tipo==="img"){const imgs=await plImagens(g,desc);imgs.forEach((b,i)=>z.file(base+(imgs.length>1?`_parte${i+1}`:"")+".png",b));}else z.file(base+".xlsx",plExcel(g,desc));}
-    setSalvo("Compactando…");const blob=await z.generateAsync({type:"blob",compression:"DEFLATE"});
-    if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();setSalvo(`📦 ZIP salvo: ${handle.name} (${grupos.length} setores)`);}
-    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nomeZip;document.body.appendChild(a);a.click();a.remove();setSalvo(`📦 ZIP baixado em Downloads (${grupos.length} setores)`);}
-  }catch(e){console.error(e);alert("Erro ao gerar o ZIP: "+e.message);setSalvo("⚠ Erro ao gerar ZIP","#FFC7CE");}
-}
+  grupos.forEach(g=>g.itens.sort(plOrdem));const desc=plDesc(false);
+  const JSZip=await carregarJSZip(),z=new JSZip();
+  for(let n=0;n<grupos.length;n++){const g=grupos[n];setSalvo(`Gerando setor ${g.setor} (${n+1} de ${grupos.length})…`);await new Promise(r=>setTimeout(r));
+    const base=`Planificador_Setor_${plNome(g.setor)}_${plNome(g.gv)}${F.visita.length===1?"_Visita_"+plNome(F.visita[0]):""}`;
+    if(tipo==="html")z.file(base+".html",plHtmlSetor(g,desc));else if(tipo==="pdf")z.file(base+".pdf",await plPdf(g,desc));
+    else if(tipo==="img"){const imgs=await plImagens(g,desc);imgs.forEach((b,i)=>z.file(base+(imgs.length>1?`_parte${i+1}`:"")+".png",b));}else z.file(base+".xlsx",plExcel(g,desc));}
+  setSalvo("Compactando…");
+  await gravarArquivo(`Planificador_Setor${plSufixo()}_${({img:"Imagem",pdf:"PDF",html:"Celular",xlsx:"Excel"})[tipo]}_${isoL(Date.now())}.zip`,await z.generateAsync({type:"blob",compression:"DEFLATE"}));
+  setSalvo(`📦 ZIP com ${grupos.length} setor(es) salvo em Downloads`);});}
+function plTabela(){return comExp(async()=>{plMapa();const L=plFiltrados(true);if(!L.length){alert("Nenhum PDV para os filtros atuais.");return;}
+  L.sort((a,b)=>a.gv.localeCompare(b.gv)||String(a.setor).localeCompare(String(b.setor),"pt-BR",{numeric:true})||plOrdem(a,b));
+  const F=PLF;await gravarArquivo(`Planificador_Completo${plSufixo()}_${isoL(Date.now())}.xlsx`,plExcel({setor:F.setor.length?F.setor.join(", "):"Todos",gv:F.gv.length?F.gv.join(", "):"Todos os GVs",itens:L},plDesc(false)));
+  setSalvo(`📤 Planificador (${L.length} PDVs) salvo em Downloads`);});}
 
 /* ---------- LN ---------- */
 let LNF={gv:"Todos",setor:"Todos",visita:"Todos",marca:"Todas",sit:"Todos",busca:"",meta:4};
@@ -1126,7 +1140,7 @@ async function gravarComps(l){const o={salvoEm:new Date().toISOString(),compromi
   if(DIR){const fh=await DIR.getFileHandle(ARQ_COMP,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(o));await w.close();IDB.set("comp_esp",l);}
   else{await IDB.set("comp_local",o);const c=await IDB.get("comp_local");if(!c||c.salvoEm!==o.salvoEm)throw new Error("o navegador não deixou salvar");}
   COMP_EM=o.salvoEm;COMPS=l;}
-async function mudarComps(fn){if(DIR&&!await permissao(true))throw new Error("sem permissão na pasta");const l=await lerComps();fn(l);await gravarComps(l);publicarSeMudou();}
+async function mudarComps(fn){if(DIR&&!await permissao(true))throw new Error("sem permissão na pasta");const l=await lerComps();fn(l);await gravarComps(l);renderPlan();publicarSeMudou();}
 
 function realSetores(){const G={};D.metas.forEach(m=>{const k=m.gv+"|"+m.setor;const g=G[k]=G[k]||{meta:KP.map(()=>0),real:KP.map(()=>0)};m.m.forEach((v,i)=>g.meta[i]+=v);});
   D.pdvs.forEach(p=>{const k=p.gv+"|"+p.setor;const g=G[k]=G[k]||{meta:KP.map(()=>0),real:KP.map(()=>0)};KP.forEach((_,i)=>g.real[i]+=realK(p,i));});return G;}
