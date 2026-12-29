@@ -110,6 +110,15 @@ body.leitor #btPasta,body.leitor #btAtu,body.leitor #btPub,body.leitor label.fil
 .caixa .erro{color:#9C0006;font-weight:600;min-height:18px;margin:6px 0}
 .caixa .dica{font-size:12px;color:#666;font-weight:400}
 .caixa .acoes{display:flex;gap:8px;flex-wrap:wrap}
+.exp{display:inline-block;position:relative;text-align:left}
+.exp>summary{list-style:none;display:inline-block}.exp>summary::-webkit-details-marker{display:none}
+.exp[open]>summary{background:var(--claro)}
+.expp{position:absolute;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid #bbb;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:8px;width:270px;max-width:88vw}
+.expp .t{font-size:11px;font-weight:700;color:var(--azul);padding:6px 8px 2px}.expp .d{font-size:11px;color:#666;padding:0 8px 4px;white-space:normal}
+.expp button{display:block;width:100%;text-align:left;border:none;background:none;padding:7px 8px;font-family:inherit;font-size:13px;color:#222;border-radius:4px;cursor:pointer}
+.expp button:hover,.expp button:focus-visible{background:var(--claro)}
+.expp hr{border:none;border-top:1px solid #e5e5e5;margin:6px 0}
+@media(max-width:700px){.expp{right:auto;left:0}}
 .btn.forte{background:var(--azul);color:#fff}.btn.forte:hover{background:var(--azul2)}
 .datas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .datas button{border:1px solid var(--borda);background:#fff;border-radius:6px;padding:7px 12px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:#444;text-align:center}
@@ -589,7 +598,7 @@ async function plExportarZip(tipo){
   if(!grupos.length){alert("Nenhum PDV para os filtros atuais.");return;}
   grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
   const desc=plDesc(false);
-  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");const dia=new Date().toISOString().slice(0,10);
+  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");const dia=isoL(Date.now());
   const nomeZip=`Planificador_por_Setor_${F.gv.length===1?limpa(F.gv[0])+"_":""}${F.visita.length===1?"Visita_"+limpa(F.visita[0])+"_":""}${({img:"Imagens",pdf:"PDF",html:"Celular",xlsx:"Excel"})[tipo]}_${dia}.zip`;
   if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${({img:"imagem",pdf:"PDF",html:"página para celular (HTML)",xlsx:"Excel"})[tipo]}, um por Setor, em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
   let handle=null;if(window.showSaveFilePicker){try{handle=await window.showSaveFilePicker({suggestedName:nomeZip,types:[{description:"Arquivo ZIP",accept:{"application/zip":[".zip"]}}]});}catch(e){if(e.name==="AbortError")return;}}
@@ -679,7 +688,7 @@ async function lnExportarZip(tipo){
   grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
   const desc=[F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
   const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
-  const dia=new Date().toISOString().slice(0,10);
+  const dia=isoL(Date.now());
   const nomeZip=`LN_por_Setor_${F.gv!=="Todos"?limpa(F.gv)+"_":""}${F.visita!=="Todos"?"Visita_"+limpa(F.visita)+"_":""}${tipo==="img"?"Imagens":"Excel"}_${dia}.zip`;
   if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por Setor, compactados em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
   let handle=null;
@@ -772,7 +781,7 @@ async function rgbExportarZip(tipo){
   grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
   const desc=[F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
   const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
-  const dia=new Date().toISOString().slice(0,10);
+  const dia=isoL(Date.now());
   const nomeZip=`RGB_por_Setor_${F.gv!=="Todos"?limpa(F.gv)+"_":""}${F.visita!=="Todos"?"Visita_"+limpa(F.visita)+"_":""}${tipo==="img"?"Imagens":"Excel"}_${dia}.zip`;
   if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por Setor, compactados em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
   let handle=null;
@@ -865,7 +874,7 @@ async function mpExportarZip(tipo){
   grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
   const desc=[F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
   const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
-  const dia=new Date().toISOString().slice(0,10);
+  const dia=isoL(Date.now());
   const nomeZip=`MP_por_Setor_${F.gv!=="Todos"?limpa(F.gv)+"_":""}${F.visita!=="Todos"?"Visita_"+limpa(F.visita)+"_":""}${tipo==="img"?"Imagens":"Excel"}_${dia}.zip`;
   if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por Setor, compactados em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
   let handle=null;
@@ -893,7 +902,7 @@ function renderResumo(){
   const gvs=RS.gv==="Todos"?D.gvs:[RS.gv];
   const fP=p=>RS.gv==="Todos"||p.gv===RS.gv, fM=m=>RS.gv==="Todos"||m.gv===RS.gv;
   const rotT=RS.gv==="Todos"?"TOTAL":"TOTAL "+RS.gv;
-  let h=`<div class="card"><div class="filtros"><label>Gerente (GV)<select id="rsGv">${opts(D.gvs,RS.gv)}</select></label><label>Visita (exportação)<select id="rsVis">${opts(D.visitas,RS.vis)}</select></label><span class="cont"><button class="btn" id="rsImg" title="Uma imagem por setor do GV escolhido">🖼 Exportar por setor – Imagem</button> <button class="btn" id="rsXls" title="Um Excel por setor do GV escolhido">📊 Exportar por setor – Excel</button></span></div><div class="nota">Setor com PDVs marcados no Simulador sai como Compromisso; setor sem marcação sai como Pendências (todos os PDVs com algum KPI não atingido). A exportação considera só os PDVs do dia de visita escolhido ("Todos" = todas as visitas).</div></div>`;
+  let h=`<div class="card"><div class="filtros"><label>Gerente (GV)<select id="rsGv">${opts(D.gvs,RS.gv)}</select></label><label>Visita (exportação)<select id="rsVis">${opts(D.visitas,RS.vis)}</select></label><span class="cont">${menuExp("rsExp","📤 Exportar",[{t:"COMPROMISSO - SETOR",d:"Um arquivo por setor do GV escolhido, todos em um ZIP.",i:[["p","📄 PDF"],["i","🖼 Imagem"],["x","📊 Excel"]]}])}</span></div><div class="nota">Setor com PDVs marcados no Simulador sai como Compromisso; setor sem marcação sai como Pendências (todos os PDVs com algum KPI não atingido). A exportação considera só os PDVs do dia de visita escolhido ("Todos" = todas as visitas).</div></div>`;
   h+=`<div class="card"><h2>1) Por GV</h2><div class="nota">Meta = soma das metas dos setores. Real: TASK = soma de TASK REAL; demais = qtd. de PDVs com GAP ≥ 0. GAP = Real − Meta.</div><div class="wrap"><table>${cabResumo(1)}<tbody>`;
   gvs.forEach(g=>h+=linhaResumo(`<td class="l">${g}</td>`,agrega(p=>p.gv===g,m=>m.gv===g)));
   h+=linhaResumo(`<td class="l">${rotT}</td>`,agrega(fP,fM),"total")+`</tbody></table></div></div>`;
@@ -903,8 +912,7 @@ function renderResumo(){
   h+=linhaResumo(`<td class="l">${rotT}</td><td></td>`,agrega(fP,fM),"total")+`</tbody></table></div></div>`;
   document.getElementById("resumo").innerHTML=h;
   document.getElementById("rsGv").onchange=ev=>{RS.gv=ev.target.value;renderResumo();};document.getElementById("rsVis").onchange=ev=>{RS.vis=ev.target.value;};
-  document.getElementById("rsImg").onclick=()=>exportarCompromisso("img",RS.gv,"Todos",RS.vis);
-  document.getElementById("rsXls").onclick=()=>exportarCompromisso("xlsx",RS.gv,"Todos",RS.vis);
+  const ex=t=>()=>exportarCompromisso(t,RS.gv,"Todos",RS.vis);ligarMenu("rsExp",{p:ex("pdf"),i:ex("img"),x:ex("xlsx")});
 }
 
 /* ---------- CONTA DE CHEGADA ---------- */
@@ -958,6 +966,12 @@ function renderOport(){
 }
 
 
+/* ---------- MENU DE EXPORTAÇÃO ---------- */
+const menuExp=(id,rot,grupos)=>`<details class="exp" id="${id}"><summary class="btn">${rot} ▾</summary><div class="expp">${grupos.map(g=>`<div class="t">${g.t}</div>${g.d?`<div class="d">${g.d}</div>`:""}${g.i.map(([a,n])=>`<button type="button" data-a="${a}">${n}</button>`).join("")}`).join("<hr>")}</div></details>`;
+function ligarMenu(id,acoes){const d=$(id);d.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{d.open=false;acoes[b.dataset.a]();});}
+document.addEventListener("click",e=>document.querySelectorAll("details.exp[open]").forEach(d=>{if(!d.contains(e.target))d.open=false;}));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("details.exp[open]").forEach(d=>{d.open=false;d.querySelector("summary").focus();});});
+
 /* ---------- EXPORTAR COMPROMISSO POR SETOR ---------- */
 function acaoKPI(p,i,pend){ // {t:texto, k:"ok"|"sim"|"nok"}
   if(p.ok[i])return{k:"ok",t:"OK"};
@@ -980,7 +994,7 @@ function gruposCompromisso(gvF,setF,visF="Todos"){
     g.ag=agrega(p=>p.gv===g.gv&&p.setor===g.setor,m=>m.gv===g.gv&&m.setor===g.setor);return g;}).filter(g=>g.pdvs.length);
 }
 const hoje=()=>new Date().toLocaleDateString("pt-BR");
-const nomeArq=(g,ext)=>`${g.pend?"Pendencias":"Compromisso"}_Setor_${g.setor}${g.vis&&g.vis!=="Todos"?"_Visita_"+g.vis.replace(/[^\wÀ-ú]+/g,""):""}_${g.gv.replace(/[^\wÀ-ú]+/g,"_")}_${new Date().toISOString().slice(0,10)}.${ext}`;
+const nomeArq=(g,ext)=>`${g.pend?"Pendencias":"Compromisso"}_Setor_${g.setor}${g.vis&&g.vis!=="Todos"?"_Visita_"+g.vis.replace(/[^\wÀ-ú]+/g,""):""}_${g.gv.replace(/[^\wÀ-ú]+/g,"_")}_${isoL(Date.now())}.${ext}`;
 
 async function gravarArquivo(nome,blob){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();a.remove();
@@ -1040,13 +1054,47 @@ function excelSetor(g){
   return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 }
 
-async function exportarCompromisso(tipo,gvF=SI.lgv,setF=SI.lsetor,visF=SI.visita){
+async function pdfSetor(g){const jsPDF=await carregarJsPDF();const doc=new jsPDF({unit:"pt",format:"a4",orientation:"landscape"});
+  const PW=841.89,PH=595.28,M=24,RH=16,cw=[42,158,38,60,...Array(6).fill((PW-2*M-298)/6)],alvo=SI.alvo/100;
+  const cor=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const F=(sz,b)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);};
+  const box=(x,y,w,h,c)=>{doc.setFillColor(...cor(c));doc.rect(x,y,w,h,"F");};
+  const limpo=t=>String(t).replace(/✔ /g,"").replace(/[^\x20-\x7E\u00A0-\u00FF–—…•]/g,"");
+  const fit=(t,w)=>{t=limpo(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+"…")>w)t=t.slice(0,-1);return t+"…";};
+  const txt=(t,x,y,c,al="left")=>{doc.setTextColor(...cor(c));doc.text(limpo(t),x,y,{align:al,baseline:"middle"});};
+  const cab=y=>{box(M,y,PW-2*M,18,"#1F4E78");F(8,1);let X=M;["Cód.","PDV","Visita","Prioridade",...KP].forEach((h,j)=>{txt(h,j===1?X+4:X+cw[j]/2,y+9,"#FFFFFF",j===1?"left":"center");X+=cw[j];});return y+18;};
+  box(0,0,PW,6,"#1F4E78");F(16,1);txt(g.titulo||`${g.pend?"Pendências":"Compromisso"} – Setor ${g.setor}`,M,26,"#1F4E78");
+  F(9);txt(fit(`${g.gv} · ${g.pdvs.length} ${g.pend?"PDVs com pendência (sem marcações)":"PDVs para trabalhar"}${g.vis&&g.vis!=="Todos"?" · Visita "+g.vis:""} · Alvo ${SI.alvo}% · ${hoje()}`,PW-2*M),M,43,"#595959");
+  let y=56;const bw=(PW-2*M-40)/6;
+  KP.forEach((k,i)=>{const mt=g.ag.meta[i],re=g.ag.real[i],sm=g.ag.sim[i],as=mt?(re+sm)/mt:0,X=M+i*(bw+8);
+    box(X,y,bw,58,"#F4F6F9");F(9,1);txt(k,X+bw/2,y+9,"#1F4E78","center");F(7);txt(`Meta ${fmt(mt)} · Real ${fmt(re)} (${mt?pct(re/mt):"–"})`,X+bw/2,y+20,"#595959","center");
+    const c=as>=alvo?["#C6EFCE","#006100"]:as>=alvo*.8?["#FFEB9C","#9C5700"]:["#FFC7CE","#9C0006"];box(X+8,y+27,bw-16,16,c[0]);F(11,1);txt(pct(as),X+bw/2,y+35.5,c[1],"center");
+    F(7,1);txt(g.pend?`Falta ${fmt(Math.max(0,Math.ceil(mt*alvo)-re))} para o alvo`:`Compromisso +${fmt(sm)} = ${fmt(re+sm)}`,X+bw/2,y+51,"#2F5597","center");});
+  y=cab(y+68);
+  const COR={ok:["#E2F0D9","#548235"],sim:["#BDD7EE","#1F4E78"],nok:["#FBE5E7","#B05A64"]};
+  g.pdvs.forEach((p,r)=>{if(y+RH>PH-34){doc.addPage("a4","landscape");box(0,0,PW,6,"#1F4E78");y=cab(18);}
+    if(r%2)box(M,y,PW-2*M,RH,"#FAFAFA");let X=M;
+    F(7.5);[p.cod,p.nome,p.visita,p.prio||"–"].forEach((v,j)=>{txt(fit(v,cw[j]-6),j===1?X+4:X+cw[j]/2,y+RH/2,"#222222",j===1?"left":"center");X+=cw[j];});
+    KP.forEach((_,i)=>{const a=acaoKPI(p,i,g.pend),w=cw[4+i];box(X+1,y+1,w-2,RH-2,COR[a.k][0]);F(7,a.k==="sim");txt(fit(a.t,w-6),X+w/2,y+RH/2,COR[a.k][1],"center");X+=w;});
+    doc.setDrawColor(229,229,229);doc.line(M,y+RH,PW-M,y+RH);y+=RH;});
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);let X=M;
+    (g.pend?[["#E2F0D9","Já atingido"],["#FBE5E7","Pendência (o que falta no PDV)"]]:[["#BDD7EE","Compromisso"],["#E2F0D9","Já atingido"],["#FBE5E7","Não atingido, sem compromisso"]]).forEach(([c,t])=>{box(X,PH-22,9,9,c);F(7.5);txt(t,X+13,PH-17,"#595959");X+=28+doc.getTextWidth(t);});
+    F(8);txt(`${g.gv} · Setor ${g.setor} · Pág. ${i} de ${n}`,PW-M,PH-17,"#7F7F7F","right");}
+  return doc.output("blob");}
+
+let _exp=false;
+async function comExp(fn){if(_exp){alert("Já existe uma exportação em andamento.");return;}_exp=true;
+  try{await fn();}catch(e){console.error(e);alert("Não consegui exportar: "+e.message);setSalvo("⚠ Erro ao exportar","#FFC7CE");}finally{_exp=false;}}
+function exportarCompromisso(tipo,gvF=SI.lgv,setF=SI.lsetor,visF=SI.visita){return comExp(async()=>{
   const G=gruposCompromisso(gvF,setF,visF);
   if(!G.length){alert("Nenhum PDV com pendência ou marcação nos setores escolhidos"+(visF!=="Todos"?" para a visita "+visF:"")+".");return;}
-  if(!confirm(`Gerar ${G.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por setor${visF!=="Todos"?" (só PDVs com visita "+visF+")":" (todas as visitas)"}:\n${G.map(g=>g.setor+" ("+g.pdvs.length+" PDVs"+(g.pend?", sem marcações → pendências":", compromisso")+")").join("\n")}\n\nSerão salvos na pasta Downloads do navegador.`))return;
-  let onde="";for(const g of G){setSalvo(`Gerando setor ${g.setor}…`);const b=tipo==="img"?await imagemSetor(g):excelSetor(g);onde=await gravarArquivo(nomeArq(g,tipo==="img"?"png":"xlsx"),b);}
-  setSalvo(`📤 ${G.length} arquivo(s) gerado(s) na pasta Downloads`);
-}
+  const JSZip=await carregarJSZip(),z=new JSZip(),ext={img:"png",xlsx:"xlsx",pdf:"pdf"}[tipo];
+  for(let i=0;i<G.length;i++){const g=G[i];setSalvo(`Gerando setor ${g.setor} (${i+1} de ${G.length})…`);await new Promise(r=>setTimeout(r));
+    const b=tipo==="img"?await imagemSetor(g):tipo==="pdf"?await pdfSetor(g):excelSetor(g);if(!b)throw new Error("o setor "+g.setor+" ficou grande demais para uma imagem. Use PDF ou Excel");z.file(nomeArq(g,ext),b);}
+  setSalvo("Compactando…");const limpa=t=>String(t).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
+  const nome=`Compromisso_Setor_${gvF==="Todos"?"Todos_GVs":limpa(gvF)}${setF!=="Todos"?"_Setor_"+limpa(setF):""}${visF!=="Todos"?"_Visita_"+limpa(visF):""}_${{img:"Imagem",xlsx:"Excel",pdf:"PDF"}[tipo]}_${isoL(Date.now())}.zip`;
+  await gravarArquivo(nome,await z.generateAsync({type:"blob",compression:"DEFLATE"}));
+  setSalvo(`📦 ZIP com ${G.length} setor(es) salvo em Downloads`);});}
 
 /* ---------- COMPROMISSOS (histórico por data) ----------
    compromisso: {id,data,gv,seq,criadoEm,itens:[{k,c,s,n,g,v,a:{kpi:[gap,fatPct,baseMod]}}],ag:{"gv|setor":{meta,real}},
@@ -1204,15 +1252,16 @@ function resumoSim(){
     <div class="s">Simulado <b class="pos">${sg(a.sim[i])}</b> → ${fmt(rs)}</div>
     <div class="s" style="margin-top:4px"><span class="badge ${st[1]}">${st[0]}</span></div></div>`;}).join("")}</div>`;
 }
-async function exportarTabela(tipo){
+const exportarTabela=tipo=>comExp(()=>exportarTabela_(tipo));
+async function exportarTabela_(tipo){
   const P=(window._simL||[]).slice();if(!P.length){alert("Nenhum PDV na lista para exportar.");return;}
-  if(tipo==="img"&&P.length>1000){alert(`A lista tem ${P.length} PDVs — grande demais para uma imagem. Use filtros ou o Excel.`);return;}
+  if(tipo==="img"&&P.length>1000){alert(`A lista tem ${P.length} PDVs — grande demais para uma imagem. Use filtros, o PDF ou o Excel.`);return;}
   const marc=P.some(p=>KP.some((_,i)=>ganho(p,i)>0));
   const fP=p=>(SI.lgv==="Todos"||p.gv===SI.lgv)&&(SI.lsetor==="Todos"||p.setor===SI.lsetor),fM=m=>(SI.lgv==="Todos"||m.gv===SI.lgv)&&(SI.lsetor==="Todos"||m.setor===SI.lsetor);
   const desc=[SI.visita!=="Todos"?"Visita "+SI.visita:"",SI.prio!=="Todas"?"Prioridade "+SI.prio:"",SI.status!=="Todos"?"Status: "+SI.status:"",SI.busca?"Busca: "+SI.busca:""].filter(x=>x).join(" · ");
   const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
-  const nome=`Tabela_Simulador_${SI.lgv!=="Todos"?limpa(SI.lgv)+"_":""}${SI.lsetor!=="Todos"?"Setor_"+limpa(SI.lsetor)+"_":""}${SI.visita!=="Todos"?"Visita_"+limpa(SI.visita)+"_":""}${new Date().toISOString().slice(0,10)}`;
-  if(tipo==="img"){const g={gv:SI.lgv==="Todos"?"Todos os GVs":SI.lgv,setor:SI.lsetor==="Todos"?"Todos":SI.lsetor,pdvs:P,pend:!marc,vis:SI.visita,ag:agrega(fP,fM)};const b=await imagemSetor(g);await gravarArquivo(nome+".png",b);setSalvo(`📤 Tabela (${P.length} PDVs) salva em Downloads`);return;}
+  const nome=`Tabela_Simulador_${SI.lgv!=="Todos"?limpa(SI.lgv)+"_":""}${SI.lsetor!=="Todos"?"Setor_"+limpa(SI.lsetor)+"_":""}${SI.visita!=="Todos"?"Visita_"+limpa(SI.visita)+"_":""}${isoL(Date.now())}`;
+  if(tipo!=="xlsx"){const g={gv:SI.lgv==="Todos"?"Todos os GVs":SI.lgv,setor:SI.lsetor==="Todos"?"Todos":SI.lsetor,pdvs:P,pend:!marc,vis:SI.visita,ag:agrega(fP,fM)};if(tipo==="pdf")g.titulo=`Simulador – Tabela completa${SI.lsetor==="Todos"?"":" – Setor "+SI.lsetor}`;const b=tipo==="pdf"?await pdfSetor(g):await imagemSetor(g);if(!b)throw new Error("a lista ficou grande demais para uma imagem");await gravarArquivo(nome+(tipo==="pdf"?".pdf":".png"),b);setSalvo(`📤 Tabela (${P.length} PDVs) salva em Downloads`);return;}
   const Lx=[[`Simulador – Tabela completa`],[`${SI.lgv==="Todos"?"Todos os GVs":SI.lgv} · Setor ${SI.lsetor}${desc?" · "+desc:""} · ${P.length} PDVs · ${hoje()}`],[],
     ["GV","Setor","Cod PDV","PDV - Nome","Visita","Prioridade",...KP,"Scann disp.","Tasks marcadas","KPIs marcados"]];
   P.forEach(p=>Lx.push([p.gv,p.setor,p.cod,p.nome,p.visita,p.prio||"",...KP.map((_,i)=>acaoKPI(p,i,true).t),p.disp||0,ganho(p,0),KP.reduce((s,_,i)=>s+(i&&ganho(p,i)>0?1:0),0)]));
@@ -1243,7 +1292,10 @@ function renderSim(){
   <div class="filtros"><label>Gerente (GV)<select id="siGv">${opts(D.gvs,SI.gv,"Trocar GV…")}</select></label>
   <label>Resumo: Setor<select id="siSt">${opts(uniq(D.pdvs.filter(p=>SI.gv==="Todos"||p.gv===SI.gv).map(p=>p.setor)),SI.setor)}</select></label>
   <label>Alvo de ATG %<input id="siAl" type="number" min="1" max="200" value="${SI.alvo}"></label>
-  <span class="cont">${nMarc} PDV(s) com marcação &nbsp;<button class="btn forte" id="siSalva" title="Guarda as marcações com data, para conferir depois se viraram OK">💾 Salvar compromisso</button> <button class="btn" id="siExpImg" title="Uma imagem por setor (setores e dia de visita da lista abaixo)">🖼 Compromisso – Imagem</button> <button class="btn" id="siExpXls" title="Um Excel por setor (setores e dia de visita da lista abaixo)">📊 Compromisso – Excel</button> <button class="btn" id="siTabX" title="Tabela completa da lista abaixo (todos os filtros), sem separar por setor">📊 Tabela completa – Excel</button> <button class="btn" id="siTabI" title="Tabela completa da lista abaixo em uma única imagem">🖼 Tabela completa – Imagem</button> <button class="btn" id="siCsv">CSV</button> <button class="btn" id="siLimpa" title="Limpa só as marcações do GV selecionado">Limpar marcações do GV</button></span></div>
+  <span class="cont">${nMarc} PDV(s) com marcação &nbsp;<button class="btn forte" id="siSalva" title="Guarda as marcações com data, para conferir depois se viraram OK">💾 Salvar compromisso</button> ${menuExp("siExp","📤 Exportar",[
+    {t:"COMPROMISSO - SETOR",d:`Um arquivo por setor, todos em um ZIP. ${SI.lsetor==="Todos"?"Todos os setores":"Só o setor "+escH(SI.lsetor)} · ${SI.visita==="Todos"?"todas as visitas":"só visita "+escH(SI.visita)}.`,i:[["sp","📄 PDF"],["si","🖼 Imagem"],["sx","📊 Excel"]]},
+    {t:"TABELA COMPLETA",d:"A lista da tela em um arquivo só, com os filtros atuais.",i:[["tp","📄 PDF"],["ti","🖼 Imagem"],["tx","📊 Excel"]]},
+    {t:"MARCAÇÕES",i:[["csv","CSV das marcações do GV"]]}])} <button class="btn" id="siLimpa" title="Limpa só as marcações do GV selecionado">Limpar marcações do GV</button></span></div>
   <div id="siRes">${resumoSim()}</div>
   <div class="nota">Marque a caixa ao lado do KPI. KPI já batido aparece OK automaticamente e a marcação é ignorada. TASK ganha as tasks que faltam no PDV; demais KPIs ganham 1 PDV. FAT mostra o GAP (Real − Meta); POSITIV. mostra os scann disponíveis. Clique no título da coluna para ordenar (FAT: maior GAP primeiro/menor; POSITIV.: por scann disponíveis). ${DIR?"As marcações são salvas automaticamente no arquivo marcacoes_simulador.json, na pasta conectada.":"As marcações ficam salvas neste navegador."} Para acompanhar o resultado, clique em 💾 Salvar compromisso e veja na aba Compromissos.</div>
   <div class="filtros"><label>Lista: Setor<select id="slSt">${opts(uniq(D.pdvs.filter(p=>SI.lgv==="Todos"||p.gv===SI.lgv).map(p=>p.setor)),SI.lsetor)}</select></label>
@@ -1272,14 +1324,11 @@ function renderSim(){
     if(mk.m.some(x=>x)||mk.todos)MARK[k]=mk;else delete MARK[k];salvar();renderSim();renderOport();});
   document.getElementById("siLimpa").onclick=()=>{if(confirm("Limpar as "+nMarc+" marcações de "+SI.gv+"? Os outros GVs não são alterados.")){limparMarcasGV(SI.gv);salvar();renderSim();renderOport();}};
   document.getElementById("siSalva").onclick=abrirSalvarComp;
-  document.getElementById("siExpImg").onclick=()=>exportarCompromisso("img");
-  document.getElementById("siExpXls").onclick=()=>exportarCompromisso("xlsx");
-  document.getElementById("siTabX").onclick=()=>exportarTabela("xlsx");
-  document.getElementById("siTabI").onclick=()=>exportarTabela("img");
-  document.getElementById("siCsv").onclick=()=>{
+  const csvMarcas=()=>{
     let csv="Cod PDV;Setor;PDV - Nome;GV;TASK;FAT S100;POSITIV.;MP;RGB;LN;TODOS\n";
     D.pdvs.filter(p=>p.gv===SI.gv&&MARK[p.key]).forEach(p=>{const m=MARK[p.key];csv+=[p.cod,p.setor,p.nome,p.gv,...m.m.map(x=>x?"S":""),m.todos?"S":""].join(";")+"\n";});
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="marcacoes_simulador.csv";a.click();};
+  ligarMenu("siExp",{sp:()=>exportarCompromisso("pdf"),si:()=>exportarCompromisso("img"),sx:()=>exportarCompromisso("xlsx"),tp:()=>exportarTabela("pdf"),ti:()=>exportarTabela("img"),tx:()=>exportarTabela("xlsx"),csv:csvMarcas});
 }
 </script>
 </body>
