@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel SCORE 100 – PDVs</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{--azul:#1F4E78;--azul2:#2F5597;--claro:#D9E1F2;--verde:#2E7D32;--ok:#C6EFCE;--okf:#006100;--am:#FFEB9C;--amf:#9C5700;--nok:#FFC7CE;--nokf:#9C0006;--sim:#BDD7EE;--cinza:#F4F6F9;--borda:#D9D9D9}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Aptos,Arial,sans-serif;font-size:13px;color:#222;background:var(--cinza)}
+header{background:var(--azul);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .info{font-size:12px;opacity:.85}
+header label.file{background:#fff;color:var(--azul);padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:600}
+header input[type=file]{display:none}
+.hbtn{background:#fff;color:var(--azul);padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:600;border:none;font-size:13px;font-family:inherit}
+header label.file.alt{background:transparent;color:#fff;border:1px solid #fff;font-weight:400}
+nav{display:flex;gap:2px;background:#fff;border-bottom:1px solid var(--borda);padding:0 22px;position:sticky;top:0;z-index:20}
+nav button{border:none;background:none;padding:12px 16px;font-size:13px;cursor:pointer;color:#555;border-bottom:3px solid transparent;font-weight:600}
+nav button.ativo{color:var(--azul);border-bottom-color:var(--azul)}
+main{padding:18px 22px}
+.aba{display:none}.aba.ativa{display:block}
+.card{background:#fff;border:1px solid var(--borda);border-radius:6px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--azul)}
+.filtros{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.filtros label{display:flex;flex-direction:column;font-size:11px;color:#555;font-weight:600;gap:3px}
+.filtros select,.filtros input{padding:5px 7px;border:1px solid #bbb;border-radius:4px;font-size:13px;background:#FFF9E6;color:#0000CC;min-width:120px}
+.nota{font-size:11px;color:#777;font-style:italic;margin:4px 0 10px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th{background:var(--azul);color:#fff;padding:6px 6px;font-weight:600;text-align:center;white-space:nowrap}
+thead{position:sticky;top:0;z-index:5}
+th.grp{background:var(--claro);color:var(--azul)}
+th.sort{cursor:pointer}th.sort:hover{background:var(--azul2)}
+td{padding:4px 6px;border-bottom:1px solid #eee;text-align:center;white-space:nowrap}
+td.l{text-align:left}
+tr.total td{background:var(--claro);font-weight:700;border-top:2px solid var(--azul)}
+tr.novo td{border-top:2px solid var(--azul)}
+td.rep{color:#aaa}
+.meta{color:#666}
+.b{font-weight:700}
+.ok{background:var(--ok);color:var(--okf);font-weight:600}
+.am{background:var(--am);color:var(--amf);font-weight:600}
+.nok{background:var(--nok);color:var(--nokf);font-weight:600}
+.simc{background:var(--sim);color:var(--azul);font-weight:600}
+.neg{color:#C00000;font-weight:600}.pos{color:var(--okf);font-weight:600}
+.verde{background:#EAF4EA}
+.wrap{max-height:70vh;overflow:auto;border:1px solid var(--borda)}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--borda);border-radius:6px;padding:10px;text-align:center}
+.kpi .n{font-size:11px;color:#666;font-weight:600}
+.kpi .v{font-size:20px;font-weight:700;margin:4px 0}
+.kpi .s{font-size:11px}
+.badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600}
+.cell{display:flex;align-items:center;gap:4px;justify-content:center}
+.cell input{margin:0;cursor:pointer}
+.tx{display:flex;flex-direction:column;line-height:1.15;text-align:left}
+.sub{font-size:10px;font-weight:600;opacity:.85}
+.sub.disp{color:#006100;opacity:1}
+.vazio{padding:60px;text-align:center;color:#666;font-size:14px}
+.btn{padding:6px 12px;border:1px solid var(--azul);background:#fff;color:var(--azul);border-radius:4px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--claro)}
+.cont{font-size:12px;color:#555;margin-left:auto}
+.lnkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.lncards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.lncard{background:#fff;border:1px solid var(--borda);border-left:6px solid #ccc;border-radius:6px;padding:10px 12px;break-inside:avoid;page-break-inside:avoid}
+.lc-ok{border-left-color:#2E7D32}.lc-am{border-left-color:#C9A100}.lc-nok{border-left-color:#C00000}
+.lnhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.lnnome{font-weight:700;font-size:14px;color:#1F4E78}
+.lnsub{font-size:12px;color:#666;margin-top:2px}
+.lnqt{min-width:64px;text-align:center;border-radius:6px;padding:4px 6px;font-weight:700}
+.lnqt b{font-size:20px;display:block;line-height:1.1}.lnqt span{font-size:10px;white-space:nowrap}
+.lnchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{background:#EAF4EA;color:#1E5E20;border:1px solid #C6EFCE;border-radius:12px;padding:2px 8px;font-size:12px}
+.chip small{color:#555}
+.lnsep{grid-column:1/-1;font-weight:700;color:#1F4E78;border-bottom:2px solid #1F4E78;padding:6px 0 2px;margin-top:6px}
+@media(max-width:700px){header{padding:10px}main{padding:8px}.kpis{grid-template-columns:repeat(2,1fr)}.filtros label{flex:1 1 45%}.filtros select,.filtros input{min-width:0;width:100%}nav{overflow-x:auto;padding:0 8px}nav button{padding:10px;white-space:nowrap}.lncards{grid-template-columns:1fr}.card{padding:10px}}
+@media print{header,nav,.noprint{display:none!important}.aba{display:none!important}.aba.ativa{display:block!important}body{background:#fff}main{padding:0}.card{border:none;padding:0}.lncards{grid-template-columns:1fr 1fr}.chip,.lnqt,.kpi .v{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.plcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.plcard{background:#fff;border:1px solid var(--borda);border-left:6px solid #2E7D32;border-radius:6px;padding:10px 12px;break-inside:avoid;page-break-inside:avoid}
+.plcard.pl-am{border-left-color:#C9A100}.plcard.pl-nok{border-left-color:#C00000}
+.plhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:6px}
+.pltab{width:100%;border-collapse:collapse;font-size:13px}
+.pltab th{background:#F2F4F8;color:#1F4E78;text-align:left;width:78px;padding:5px 6px;position:static;font-weight:700;border-bottom:1px solid #fff}
+.pltab td{text-align:left;padding:5px 8px;white-space:normal;border-bottom:1px solid #fff}
+.pltab td.ok{font-weight:600}.pltab td.nok{font-weight:600}
+.plsk td{background:#FAFAFA!important;padding:3px 8px 6px!important}
+.plsk .chip{font-size:11px;padding:1px 6px}
+.plres{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.plres span{border-radius:12px;padding:3px 10px;font-size:12px;font-weight:600}
+@media(max-width:700px){.plcards{grid-template-columns:1fr}.pltab{font-size:14px}}
+@media print{.plcards{grid-template-columns:1fr!important}.plcard{border:1px solid #bbb;border-left-width:6px;margin-bottom:6px}.pltab td,.pltab th,.plres span,.lnqt{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.ms{position:relative;display:block}
+.ms>summary{list-style:none;cursor:pointer;padding:5px 24px 5px 7px;border:1px solid #bbb;border-radius:4px;background:#FFF9E6;color:#0000CC;font-size:13px;min-width:130px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.ms>summary::-webkit-details-marker{display:none}
+.ms>summary:after{content:"▾";position:absolute;right:7px;top:4px;color:#555}
+.mspanel{position:absolute;z-index:40;top:100%;left:0;background:#fff;border:1px solid #bbb;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.15);padding:6px 8px;min-width:220px;max-height:300px;overflow:auto}
+.msacts{font-size:11px;margin-bottom:4px;white-space:nowrap}.msacts a{color:#2F5597;cursor:pointer}
+.msopt{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;font-size:13px!important;color:#222!important;font-weight:400!important;padding:3px 0;white-space:nowrap;cursor:pointer}
+.plres span.am{background:var(--am);color:var(--amf)}
+@media(max-width:700px){.ms>summary{max-width:none}.mspanel{min-width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel SCORE 100 – PDVs</h1>
+  <button class="hbtn" id="btPasta">📁 Conectar pasta</button>
+  <button class="hbtn" id="btAtu">🔄 Atualizar dados</button>
+  <label class="file alt">📂 Abrir arquivo<input type="file" id="arq" accept=".xlsx,.xlsm"></label>
+  <span class="info" id="info">Conecte a pasta onde fica "Análise - SCORE 100 - PDV.xlsx".</span>
+  <span class="info" id="salvo" style="margin-left:auto"></span>
+</header>
+<nav id="nav">
+  <button data-aba="resumo" class="ativo">Resumo</button>
+  <button data-aba="chegada">Conta de Chegada</button>
+  <button data-aba="oport">Oportunidades</button>
+  <button data-aba="sim">Simulador</button>
+  <button data-aba="ln">LN – SKUs</button>
+  <button data-aba="rgb">RGB – SKUs</button>
+  <button data-aba="mp">MP – SKUs</button>
+  <button data-aba="plan">Planificador</button>
+</nav>
+<main>
+<div id="vazio" class="vazio"><b>Primeiro uso:</b> clique em <b>📁 Conectar pasta</b> e escolha a pasta onde está a planilha.<br>Nas próximas vezes o painel carrega sozinho.<br><br><small>Funciona no Google Chrome ou Microsoft Edge. Os dados são lidos no seu computador; nada é enviado para fora.<br>Em outros navegadores use "Abrir arquivo".</small></div>
+
+<section class="aba ativa" id="resumo"></section>
+<section class="aba" id="chegada"></section>
+<section class="aba" id="oport"></section>
+<section class="aba" id="sim"></section>
+<section class="aba" id="ln"></section>
+<section class="aba" id="rgb"></section>
+<section class="aba" id="mp"></section>
+<section class="aba" id="plan"></section>
+</main>
+
+<script>
+const KP=["TASK","FAT S100","POSITIV.","MP","RGB","LN"];
+const KEYMARK=["mTASK","mFAT","mPOS","mMP","mRGB","mLN"];
+let D=null; // {pdvs, metas, lim, gvs, setores, visitas}
+let MARK={}; // key -> {m:[6 bools], todos:bool}
+const fmt=(n,d=0)=>(n===null||n===undefined||isNaN(n))?"":Number(n).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=n=>isFinite(n)?fmt(n*100,1)+"%":"–";
+const sg=n=>n>0?"+"+fmt(n):fmt(n);
+const atgCls=(v,alvo)=>v>=alvo?"ok":v>=alvo*0.8?"am":v>0?"nok":"";
+const uniq=a=>[...new Set(a)].sort((x,y)=>String(x).localeCompare(String(y),"pt-BR",{numeric:true}));
+const opts=(arr,sel,todos="Todos")=>`<option>${todos}</option>`+arr.map(v=>`<option ${String(v)===String(sel)?"selected":""}>${v}</option>`).join("");
+const LS="score100_marcas";
+
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.remove("ativo"));b.classList.add("ativo");
+  document.querySelectorAll(".aba").forEach(s=>s.classList.remove("ativa"));document.getElementById(b.dataset.aba).classList.add("ativa");
+});
+
+/* ---------- ARMAZENAMENTO (pasta + navegador) ---------- */
+const NOME_PADRAO="Análise - SCORE 100 - PDV.xlsx";
+const ARQ_MARCAS="marcacoes_simulador.json";
+const temFS=!!window.showDirectoryPicker;
+let DIR=null,ARQ_MOD=0,FONTE="";
+const IDB={db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open("score100",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>{this.db=r.result;res(this.db);};r.onerror=()=>rej(r.error);});},
+  async get(k){if(!this.db)await this.open();return new Promise(res=>{const t=this.db.transaction("kv").objectStore("kv").get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(null);});},
+  async set(k,v){if(!this.db)await this.open();return new Promise(res=>{const t=this.db.transaction("kv","readwrite").objectStore("kv").put(v,k);t.onsuccess=()=>res();t.onerror=()=>res();});}};
+const setInfo=t=>document.getElementById("info").textContent=t;
+const setSalvo=(t,cor="#fff")=>{const e=document.getElementById("salvo");e.textContent=t;e.style.color=cor;};
+const dt=ms=>new Date(ms).toLocaleString("pt-BR");
+
+function mostrar(){document.getElementById("vazio").style.display="none";renderTudo();}
+
+async function permissao(pedir){if(!DIR)return false;const o={mode:"readwrite"};
+  try{if(await DIR.queryPermission(o)==="granted")return true;if(pedir&&await DIR.requestPermission(o)==="granted")return true;}catch(e){}return false;}
+
+async function acharXlsx(){let melhor=null;
+  for await(const [n,h] of DIR.entries()){if(h.kind!=="file")continue;if(n===NOME_PADRAO)return h;
+    if(/\.xls[xm]$/i.test(n)&&!n.startsWith("~$")&&/score/i.test(n)){const f=await h.getFile();if(!melhor||f.lastModified>melhor.m)melhor={h,m:f.lastModified};}}
+  return melhor?melhor.h:null;}
+
+async function lerMarcasPasta(){try{const fh=await DIR.getFileHandle(ARQ_MARCAS);const j=JSON.parse(await (await fh.getFile()).text());
+  if(j&&j.marcas){MARK=j.marcas;setSalvo("💾 Marcações carregadas da pasta ("+dt(Date.parse(j.salvoEm))+")");return true;}}catch(e){}return false;}
+
+function marcasLocais(){try{const l=JSON.parse(localStorage.getItem(LS)||"null");if(l){MARK=l;return true;}}catch(e){}return false;}
+
+async function processar(buf,nome,mod){
+  const wb=XLSX.read(buf,{type:"array",dense:true});
+  carregar(wb); // marcações da aba Simulador como ponto de partida
+  if(!(DIR&&await lerMarcasPasta()))marcasLocais();
+  FONTE=nome;setInfo(`${nome} · ${D.pdvs.length} PDVs · arquivo salvo em ${dt(mod)} · lido às ${new Date().toLocaleTimeString("pt-BR")}`);
+  IDB.set("cache",{D,nome,mod});
+  mostrar();
+}
+
+async function carregarDaPasta(pedir){
+  if(!DIR){if(pedir)return escolherPasta();return;}
+  if(!await permissao(pedir)){setInfo("Pasta conectada. Clique em 🔄 Atualizar dados para liberar o acesso.");return;}
+  try{const h=await acharXlsx();
+    if(!h){alert(`Não encontrei "${NOME_PADRAO}" (ou outro .xlsx com "SCORE" no nome) na pasta "${DIR.name}".`);return;}
+    const f=await h.getFile();ARQ_MOD=f.lastModified;await processar(await f.arrayBuffer(),f.name,f.lastModified);
+  }catch(e){console.error(e);setInfo("Não consegui ler a planilha agora ("+e.message+"). Se ela estiver sendo salva, tente de novo em instantes.");}
+}
+
+async function escolherPasta(){
+  if(!temFS){alert("Este navegador não permite conectar pastas. Use o Google Chrome ou o Microsoft Edge, ou o botão 'Abrir arquivo'.");return;}
+  try{DIR=await window.showDirectoryPicker({id:"score100",mode:"readwrite"});await IDB.set("dir",DIR);await carregarDaPasta(true);}
+  catch(e){if(e.name!=="AbortError")alert("Não consegui conectar a pasta: "+e.message);}
+}
+
+let _sv;
+function salvar(){
+  localStorage.setItem(LS,JSON.stringify(MARK));
+  if(DIR){setSalvo("Salvando…");clearTimeout(_sv);_sv=setTimeout(gravarPasta,600);}else setSalvo("💾 Marcações salvas neste navegador");
+}
+async function gravarPasta(){
+  try{if(!await permissao(true))throw new Error("sem permissão");
+    const fh=await DIR.getFileHandle(ARQ_MARCAS,{create:true});const w=await fh.createWritable();
+    await w.write(JSON.stringify({salvoEm:new Date().toISOString(),arquivo:FONTE,marcas:MARK},null,1));await w.close();
+    setSalvo("💾 Salvo na pasta às "+new Date().toLocaleTimeString("pt-BR"));
+  }catch(e){console.error(e);setSalvo("⚠ Não salvou na pasta (salvo só no navegador)","#FFC7CE");}
+}
+
+document.getElementById("btPasta").onclick=escolherPasta;
+document.getElementById("btAtu").onclick=()=>carregarDaPasta(true);
+document.getElementById("arq").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{await processar(await f.arrayBuffer(),f.name,f.lastModified);}catch(err){alert("Não consegui ler a planilha: "+err.message);console.error(err);}};
+
+// verifica a cada 1 min se a planilha foi salva de novo e recarrega sozinho
+setInterval(async()=>{if(!DIR||document.hidden)return;try{if(!await permissao(false))return;const h=await acharXlsx();if(!h)return;
+  const f=await h.getFile();if(f.lastModified>ARQ_MOD)await carregarDaPasta(false);}catch(e){}},60000);
+
+// início: mostra o último dado salvo e tenta ler a pasta
+(async()=>{
+  if(typeof XLSX==="undefined"){setInfo("⚠ Sem internet: o leitor de Excel não carregou. Conecte-se e recarregue a página.");}
+  try{const c=await IDB.get("cache");if(c&&c.D&&!D){D=c.D;marcasLocais();FONTE=c.nome;setInfo(`${c.nome} · última leitura (arquivo de ${dt(c.mod)}) · atualizando…`);mostrar();}}catch(e){}
+  try{const d=await IDB.get("dir");if(d&&!DIR)DIR=d;}catch(e){}
+  if(DIR&&typeof XLSX!=="undefined")await carregarDaPasta(false);
+  else if(!temFS)setInfo("Este navegador não permite conectar pastas: use 'Abrir arquivo' (ou abra no Chrome/Edge).");
+})();
+
+function rows(wb,nome){const ws=wb.Sheets[nome];if(!ws)throw new Error(`aba "${nome}" não encontrada`);const r=XLSX.utils.decode_range(ws["!ref"]);r.s={r:0,c:0};return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:"",range:r,blankrows:true});}
+const num=v=>(v===""||v===null||v===undefined)?0:Number(v);
+
+function carregar(wb){
+  const base=rows(wb,"Base Calculada").slice(1).filter(r=>r[0]!==""&&r[0]!==null);
+  const pdvs=base.map(r=>({
+    cod:r[0],setor:String(r[1]),nome:String(r[2]),visita:String(r[3]),op:r[4],
+    taskReal:num(r[6]),fatPct:num(r[23]),qtdK:num(r[24]),score:num(r[25]),prio:String(r[26]||""),gv:String(r[28]),disp:num(r[29]),
+    gaps:[num(r[7]),num(r[10]),num(r[27]),num(r[16]),num(r[19]),num(r[22])],
+    gapPosOrig:num(r[13]),rgbMeta:num(r[17]),mpMeta:num(r[14])
+  }));
+  pdvs.forEach(p=>{p.key=p.cod+"|"+p.setor;p.ok=p.gaps.map(g=>g>=0);});
+  const mt=rows(wb,"Metas").slice(3).filter(r=>r[0]!==""&&r[2]!=="");
+  const metas=mt.map(r=>({setor:String(r[0]),gv:String(r[2]),qtd:num(r[3]),m:[4,5,6,7,8,9].map(i=>num(r[i]))}));
+  const cr=rows(wb,"Critérios GAP");
+  const lim=[4,5,6,7,8,9].map(i=>[num(cr[i][2]),num(cr[i][3])]);
+  // marcações: da planilha (aba Simulador) + navegador
+  MARK={};
+  try{
+    const s=rows(wb,"Simulador").slice(14);
+    s.forEach(r=>{if(r[0]===""||r[0]===null)return;const k=r[0]+"|"+r[1];const m=[8,10,12,14,16,18].map(i=>String(r[i]).toUpperCase()==="S");const t=String(r[19]).toUpperCase()==="S";if(m.some(x=>x)||t)MARK[k]={m,todos:t};});
+  }catch(e){}
+  let ln=null;try{const wsl=wb.Sheets["LN"];if(!wsl)throw new Error("sem LN");const rg=XLSX.utils.decode_range(wsl["!ref"]);rg.s={r:0,c:0};rg.e.c=Math.max(rg.e.c,40);const lr=XLSX.utils.sheet_to_json(wsl,{header:1,raw:true,defval:"",range:rg,blankrows:true});const hr=lr.findIndex(r=>String(r[2]).includes("Nome Fantasia"));const H=lr[hr]||[];const ci=t=>H.findIndex(h=>String(h).includes(t));const cN=ci("Nome Fantasia"),cF=ci("Familia"),cC=ci("Código Abreviado"),cA=ci("Nome Abreviado"),cT=ci("IsGrandTotal"),cQ=ci("LN_Compra");ln={};ln.__semNome=cA<0;lr.slice(hr+1).forEach(r=>{if(r[cT]===true||String(r[cT]).toUpperCase()==="TRUE"||r[cN]===""||r[cN]==null)return;const n=String(r[cN]);(ln[n]=ln[n]||[]);const cd=String(r[cC]);if(Number(r[cQ])>0&&!ln[n].some(s=>s[1]===cd))ln[n].push([cA>=0&&r[cA]!==""?String(r[cA]):"",cd,cF>=0?String(r[cF]):""]);});}catch(e){ln=null;}
+  let rgb=null;try{const w=wb.Sheets["rgb"]||wb.Sheets["RGB"];if(!w)throw 0;const rg=XLSX.utils.decode_range(w["!ref"]);const dn=w["!data"];const cv=(R,C)=>{const c=dn?(dn[R]||[])[C]:w[XLSX.utils.encode_cell({r:R,c:C})];return c?c.v:"";};let hr=-1;for(let R=0;R<=Math.min(rg.e.r,20)&&hr<0;R++)for(let C=0;C<=Math.max(rg.e.c,15);C++)if(String(cv(R,C)).includes("Nome Fantasia")){hr=R;break;}if(hr<0)throw 0;const H=[];for(let C=0;C<=Math.max(rg.e.c,40);C++)H.push(String(cv(hr,C)));const ci=t=>H.findIndex(h=>h.includes(t));const cN=ci("Nome Fantasia"),cF=ci("Familia"),cC=ci("Código Abreviado"),cA=ci("Nome Abreviado"),cT=ci("IsGrandTotal"),cQ=ci("_Compra");rgb={};rgb.__semNome=cA<0;for(let R=hr+1;R<=rg.e.r;R++){const n=cv(R,cN);if(n===""||n==null)continue;const t=cv(R,cT);if(t===true||String(t).toUpperCase()==="TRUE")continue;const k=String(n);const a=(rgb[k]=rgb[k]||[]);if(Number(cv(R,cQ))>0){const cd=String(cv(R,cC));if(!a.some(s=>s[1]===cd))a.push([cA>=0?String(cv(R,cA)||""):"",cd,cF>=0?String(cv(R,cF)):""]);}}}catch(e){rgb=null;}
+  let mp=null;try{const w=wb.Sheets["MP"]||wb.Sheets["mp"];if(!w)throw 0;const rg=XLSX.utils.decode_range(w["!ref"]);const dn=w["!data"];const cv=(R,C)=>{const c=dn?(dn[R]||[])[C]:w[XLSX.utils.encode_cell({r:R,c:C})];return c?c.v:"";};let hr=-1;for(let R=0;R<=Math.min(rg.e.r,20)&&hr<0;R++)for(let C=0;C<=Math.max(rg.e.c,15);C++)if(String(cv(R,C)).includes("Nome Fantasia")){hr=R;break;}if(hr<0)throw 0;const H=[];for(let C=0;C<=Math.max(rg.e.c,40);C++)H.push(String(cv(hr,C)));const ci=t=>H.findIndex(h=>h.includes(t));const cN=ci("Nome Fantasia"),cF=ci("Familia"),cC=ci("Código Abreviado"),cA=ci("Nome Abreviado"),cT=ci("IsGrandTotal"),cQ=ci("_Compra");mp={};mp.__semNome=cA<0;for(let R=hr+1;R<=rg.e.r;R++){const n=cv(R,cN);if(n===""||n==null)continue;const t=cv(R,cT);if(t===true||String(t).toUpperCase()==="TRUE")continue;const k=String(n);const a=(mp[k]=mp[k]||[]);if(Number(cv(R,cQ))>0){const cd=String(cv(R,cC));if(!a.some(s=>s[1]===cd))a.push([cA>=0?String(cv(R,cA)||""):"",cd,cF>=0?String(cv(R,cF)):""]);}}}catch(e){mp=null;}
+  D={ln,rgb,mp,pdvs,metas,lim,gvs:uniq(pdvs.map(p=>p.gv)),setores:uniq(pdvs.map(p=>p.setor)),visitas:uniq(pdvs.map(p=>p.visita))};
+}
+
+// ganho simulado de um PDV no KPI i (respeita OK automático)
+function ganho(p,i){const mk=MARK[p.key];if(!mk||p.ok[i])return 0;if(!(mk.m[i]||mk.todos))return 0;return i===0?-p.gaps[0]:1;}
+function realK(p,i){return i===0?p.taskReal:(p.ok[i]?1:0);}
+function oport(p,i){const [lo,hi]=D.lim[i];if(i===1){return(p.fatPct>=lo&&p.fatPct<hi)?1:0;}const g=p.gaps[i];if(g<0&&g>=lo&&g<=hi)return i===0?-g:1;return 0;}
+
+function agrega(filtroP,filtroM){
+  const P=D.pdvs.filter(filtroP),M=D.metas.filter(filtroM);
+  const meta=KP.map((_,i)=>M.reduce((a,m)=>a+m.m[i],0));
+  const real=KP.map((_,i)=>P.reduce((a,p)=>a+realK(p,i),0));
+  const sim=KP.map((_,i)=>P.reduce((a,p)=>a+ganho(p,i),0));
+  const opAM=KP.map((_,i)=>P.reduce((a,p)=>a+((p.prio==="Alta"||p.prio==="Média")?oport(p,i):0),0));
+  const opBx=KP.map((_,i)=>P.reduce((a,p)=>a+(p.prio==="Baixa"?oport(p,i):0),0));
+  return{qtd:P.length,meta,real,sim,opAM,opBx};
+}
+
+function renderTudo(){renderResumo();renderChegada();renderOport();renderSim();renderLN();renderRGB();renderMP();renderPlan();}
+
+/* ---------- PLANIFICADOR ---------- */
+let PLF={gv:[],setor:[],visita:[],prio:[],status:["Com algum NOK"],modo:"qualquer",busca:"",skus:true,_open:""};
+const PLST=()=>["Com algum NOK","100% OK",...KP.map(k=>"NOK em "+k),"NOK em POSITIV. c/ Scann disp."];
+const plIn=(arr,v)=>!arr.length||arr.includes(String(v));
+const plPrio=p=>p.prio||"Sem prioridade";
+function plCond(p,c){if(c==="Com algum NOK")return p.ok.some(x=>!x);if(c==="100% OK")return p.ok.every(x=>x);if(c==="NOK em POSITIV. c/ Scann disp.")return !p.ok[2]&&p.disp>0;const i=KP.indexOf(c.replace("NOK em ",""));return i>=0?!p.ok[i]:true;}
+function plStatusOk(p){const s=PLF.status;if(!s.length)return true;return PLF.modo==="todos"?s.every(c=>plCond(p,c)):s.some(c=>plCond(p,c));}
+const plTxt=(arr,t="Todos")=>!arr.length?t:arr.length<=2?arr.join(", "):arr.length+" selecionados";
+function plDesc(comGV){const F=PLF;return[comGV&&F.gv.length?"GV: "+F.gv.join(", "):"",comGV&&F.setor.length?"Setor: "+F.setor.join(", "):"",F.visita.length?"Visita: "+F.visita.join(", "):"",F.prio.length?"Prioridade: "+F.prio.join(", "):"",F.status.length?"Status: "+F.status.join(F.modo==="todos"?" E ":" OU "):"",F.busca?"Busca: "+F.busca:""].filter(x=>x).join(" · ");}
+function msBox(id,lab,arr,sel,t="Todos"){return `<label>${lab}<details class="ms" id="${id}" ${PLF._open===id?"open":""}><summary>${plTxt(sel,t)}</summary><div class="mspanel"><div class="msacts"><a href="#" data-a="all">Marcar todos</a> · <a href="#" data-a="none">Limpar (= ${t})</a></div>${arr.map(v=>`<label class="msopt"><input type="checkbox" value="${String(v).replace(/"/g,"&quot;")}" ${sel.includes(String(v))?"checked":""}> ${v}</label>`).join("")}</div></details></label>`;}
+function msWire(id,key,after){const d=document.getElementById(id);if(!d||!d.querySelectorAll)return;
+  d.ontoggle=()=>{if(d.open)PLF._open=id;else if(PLF._open===id)PLF._open="";};
+  d.querySelectorAll("input[type=checkbox]").forEach(c=>c.onchange=()=>{const v=c.value;let a=PLF[key].slice();if(c.checked){if(!a.includes(v))a.push(v);}else a=a.filter(x=>x!==v);PLF[key]=a;PLF._open=id;if(after)after();renderPlan();});
+  d.querySelectorAll(".msacts a").forEach(x=>x.onclick=e=>{e.preventDefault();PLF[key]=x.dataset.a==="all"?[...d.querySelectorAll("input[type=checkbox]")].map(c=>c.value):[];PLF._open=id;if(after)after();renderPlan();});}
+if(!window._plClick){window._plClick=1;document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest(".ms")){document.querySelectorAll("details.ms[open]").forEach(d=>d.open=false);PLF._open="";}});}
+function plGap(p,i){const g=p.gaps[i];
+  if(i===0)return `Faltam ${fmt(-g)} task${-g>1?"s":""} (real ${fmt(p.taskReal)})`;
+  if(i===1)return `${pct(p.fatPct)} atingido · GAP ${fmt(Math.round(g))}`;
+  if(i===2)return p.disp>0?`Não positivou · ${fmt(p.disp)} scann disp.`:"Não positivou";
+  return `Faltam ${fmt(-g)} SKU${-g>1?"s":""}`;}
+function plSkus(p,i){const src=i===3?D.mp:i===4?D.rgb:i===5?D.ln:null;if(!src)return null;const a=src[p.nome];if(!a)return null;
+  return a.slice().sort((x,y)=>String(x[1]).localeCompare(String(y[1]),"pt-BR",{numeric:true})).map(s=>`<span class="chip"><b>${s[1]}</b>${s[0]?" · "+s[0]:""}</span>`).join(" ");}
+function plOpcoes(){const F=PLF;const setores=uniq(D.pdvs.filter(p=>plIn(F.gv,p.gv)).map(p=>String(p.setor)));const visitas=uniq(D.pdvs.filter(p=>plIn(F.gv,p.gv)&&plIn(F.setor,p.setor)).map(p=>p.visita));return{setores,visitas};}
+function plPoda(){const o=plOpcoes();PLF.setor=PLF.setor.filter(s=>o.setores.includes(s));const o2=plOpcoes();PLF.visita=PLF.visita.filter(v=>o2.visitas.includes(v));}
+function renderPlan(){const el=document.getElementById("plan");if(!el||!D)return;const F=PLF;
+  const {setores,visitas}=plOpcoes();const L=plFiltrados(true);
+  L.sort((a,c)=>a.gv.localeCompare(c.gv)||String(a.setor).localeCompare(String(c.setor),"pt-BR",{numeric:true})||a.visita.localeCompare(c.visita)||a.nome.localeCompare(c.nome));
+  const full=L.filter(p=>p.ok.every(x=>x)).length,pos=L.filter(p=>!p.ok[2]&&p.disp>0).length;const desc=plDesc(true);
+  let h=`<div class="card"><h2>Planificador por PDV – KPIs e GAPs</h2>
+  <div class="filtros noprint">${msBox("plGv","Gerente (GV)",D.gvs,F.gv)}${msBox("plSt","Setor",setores,F.setor)}${msBox("plVi","Visita",visitas,F.visita)}${msBox("plPr","Prioridade",["Alta","Média","Baixa","Sem prioridade"],F.prio,"Todas")}${msBox("plSa","Status",PLST(),F.status)}
+  <label>Combinar status<select id="plMo"><option value="qualquer" ${F.modo==="qualquer"?"selected":""}>Qualquer um (OU)</option><option value="todos" ${F.modo==="todos"?"selected":""}>Todos ao mesmo tempo (E)</option></select></label>
+  <label>Buscar PDV<input id="plBu" value="${F.busca}" placeholder="nome ou código"></label>
+  <label>SKUs comprados<select id="plSk"><option value="1" ${F.skus?"selected":""}>Mostrar</option><option value="0" ${F.skus?"":"selected"}>Ocultar</option></select></label>
+  <span class="cont"><button class="btn" id="plPrint">🖨 Imprimir / PDF</button> <button class="btn" id="plZh" title="Uma página por Setor que abre no navegador do celular, com menu de visitas e índice que funcionam com toque">📱 ZIP por Setor – Celular</button> <button class="btn" id="plZp" title="Um PDF por Setor (A4, cartões em sequência), em um ZIP">📦 ZIP por Setor – PDF</button> <button class="btn" id="plZi" title="Uma imagem por Setor, em um ZIP">📦 ZIP por Setor – Imagens</button> <button class="btn" id="plZx" title="Um Excel por Setor, em um ZIP">📦 ZIP por Setor – Excel</button></span></div>
+  <div class="nota">✔ OK = KPI batido · vermelho = KPI não batido, com o GAP (o que falta no PDV). Filtros permitem marcar vários itens.${desc?" Filtro: "+desc+".":""} ${hoje()}</div>
+  <div class="plres"><span style="background:#F2F2F2">${fmt(L.length)} PDVs</span><span class="ok">${fmt(full)} 100% OK</span><span class="nok">${fmt(L.length-full)} com NOK</span>${KP.map((k,i)=>`<span class="nok">${k}: ${fmt(L.filter(p=>!p.ok[i]).length)} NOK</span>`).join("")}<span class="am">NOK POSITIV. c/ scann disp.: ${fmt(pos)}</span></div>
+  <div class="plcards">`;
+  let last="";
+  L.forEach(p=>{const grp=p.gv+" · Setor "+p.setor;if(grp!==last){h+=`<div class="lnsep">${grp}</div>`;last=grp;}
+    const nok=p.ok.filter(x=>!x).length,c=nok===0?"ok":nok<=2?"am":"nok";
+    h+=`<div class="plcard pl-${c}"><div class="plhead"><div><div class="lnnome">${p.nome}</div><div class="lnsub">Setor ${p.setor} · Visita ${p.visita||"–"}${p.prio?" · Prioridade "+p.prio:""}</div></div><div class="lnqt ${c}"><b>${6-nok}/6</b><span>${nok?nok+" NOK":"100% OK"}</span></div></div><table class="pltab">`;
+    KP.forEach((k,i)=>{h+=`<tr><th>${k}</th><td class="${p.ok[i]?"ok":"nok"}">${p.ok[i]?"✔ OK":"✘ "+plGap(p,i)}</td></tr>`;
+      if(F.skus&&i>=3){const s=plSkus(p,i);if(s)h+=`<tr class="plsk"><td colspan="2">${s}</td></tr>`;}});
+    h+=`</table></div>`;});
+  if(!L.length)h+=`<div class="lnsep">Nenhum PDV para os filtros</div>`;
+  h+=`</div></div>`;el.innerHTML=h;
+  msWire("plGv","gv",plPoda);msWire("plSt","setor",plPoda);msWire("plVi","visita");msWire("plPr","prio");msWire("plSa","status");
+  document.getElementById("plMo").onchange=e=>{F.modo=e.target.value;renderPlan();};
+  document.getElementById("plSk").onchange=e=>{F.skus=e.target.value==="1";renderPlan();};
+  document.getElementById("plBu").oninput=e=>{F.busca=e.target.value;clearTimeout(window._pl);window._pl=setTimeout(()=>{renderPlan();const i=document.getElementById("plBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  document.getElementById("plPrint").onclick=()=>window.print();
+  document.getElementById("plZi").onclick=()=>plExportarZip("img");
+  document.getElementById("plZx").onclick=()=>plExportarZip("xlsx");
+  document.getElementById("plZp").onclick=()=>plExportarZip("pdf");
+  document.getElementById("plZh").onclick=()=>plExportarZip("html");
+}
+
+/* ---------- PLANIFICADOR: ZIP por Setor ---------- */
+function plFiltrados(usaSetor){const F=PLF,b=F.busca.toLowerCase();
+  return D.pdvs.filter(p=>plIn(F.gv,p.gv)&&(!usaSetor||plIn(F.setor,p.setor))&&plIn(F.visita,p.visita)&&plIn(F.prio,plPrio(p))&&(!b||(p.nome+" "+p.cod).toLowerCase().includes(b))&&plStatusOk(p));}
+function plSkuTxt(p,i){const src=i===3?D.mp:i===4?D.rgb:i===5?D.ln:null;if(!src||!src[p.nome])return [];return src[p.nome].slice().sort((x,y)=>String(x[1]).localeCompare(String(y[1]),"pt-BR",{numeric:true})).map(s=>s[1]+(s[0]?" · "+s[0]:""));}
+async function plImagens(g,desc,opt){
+  const W=760,PAD=20,LW=W-PAD*2,KW=92,RH=24;const F=(sz,b)=>`${b?"600 ":""}${sz}px "Segoe UI",Arial,sans-serif`;
+  const m=document.createElement("canvas").getContext("2d");
+  const wrap=(itens,w)=>{m.font=F(11);const ls=[];let cur="";itens.forEach(t=>{const n=cur?cur+"   •   "+t:t;if(cur&&m.measureText(n).width>w){ls.push(cur);cur=t;}else cur=n;});if(cur)ls.push(cur);return ls;};
+  const blocos=g.itens.map(p=>{const linhas=KP.map((k,i)=>{const sk=(PLF.skus&&i>=3)?wrap(plSkuTxt(p,i),LW-KW-24):[];return{k,i,ok:p.ok[i],t:p.ok[i]?"✔ OK":"✘ "+plGap(p,i),sk};});
+    const h=46+linhas.reduce((a,l)=>a+RH+l.sk.length*15,0)+10;return{p,linhas,h};});
+  const HEAD=118,MAXH=(opt&&opt.maxH)||14000;const paginas=[];let cur=[],hh=HEAD;
+  blocos.forEach(b=>{if(cur.length&&hh+b.h+8>MAXH){paginas.push(cur);cur=[];hh=HEAD;}cur.push(b);hh+=b.h+8;});if(cur.length)paginas.push(cur);
+  const ok=g.itens.filter(p=>p.ok.every(x=>x)).length;const out=[];
+  for(let pg=0;pg<paginas.length;pg++){const bl=paginas[pg];const H=HEAD+bl.reduce((a,b)=>a+b.h+8,0)+30;const S=H*2<30000?2:1;
+    const c=document.createElement("canvas");c.width=W*S;c.height=H*S;const x=c.getContext("2d");x.scale(S,S);
+    const box=(X,Y,w,h,f)=>{x.fillStyle=f;x.fillRect(X,Y,w,h);};const txt=(t,X,Y,col,sz,b,al="left")=>{x.font=F(sz,b);x.fillStyle=col;x.textAlign=al;x.textBaseline="middle";x.fillText(t,X,Y);};
+    const fit=(t,w,sz,b)=>{x.font=F(sz,b);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…";};
+    box(0,0,W,H,"#FFFFFF");box(0,0,W,6,"#1F4E78");
+    txt(`Planificador · Setor ${g.setor}${paginas.length>1?` (${opt&&opt.canvas?"página":"parte"} ${pg+1}/${paginas.length})`:""}`,PAD,28,"#1F4E78",20,1);
+    txt(fit(`${g.gv}${desc?" · "+desc:""} · ${hoje()}`,LW,12,0),PAD,52,"#595959",12);
+    const res=[[`${g.itens.length} PDVs`,"#F2F2F2","#222"],[`${ok} 100% OK`,"#C6EFCE","#006100"],...KP.map((k,i)=>[`${k}: ${g.itens.filter(p=>!p.ok[i]).length} NOK`,"#FFC7CE","#9C0006"])];
+    let X=PAD,Y=70;res.forEach(r=>{x.font=F(11,1);const w=x.measureText(r[0]).width+16;if(X+w>W-PAD){X=PAD;Y+=26;}box(X,Y,w,20,r[1]);txt(r[0],X+8,Y+10,r[2],11,1);X+=w+6;});
+    let y=HEAD;
+    bl.forEach(b=>{const p=b.p,nok=p.ok.filter(v=>!v).length,cs=nok===0?["#2E7D32","#C6EFCE","#006100"]:nok<=2?["#C9A100","#FFEB9C","#9C5700"]:["#C00000","#FFC7CE","#9C0006"];
+      x.strokeStyle="#D0D0D0";x.strokeRect(PAD+.5,y+.5,LW,b.h);box(PAD,y,6,b.h,cs[0]);
+      txt(fit(p.nome,LW-130,14,1),PAD+14,y+16,"#1F4E78",14,1);txt(`Visita ${p.visita||"–"}${p.prio?" · Prioridade "+p.prio:""}`,PAD+14,y+34,"#666",11);
+      box(PAD+LW-96,y+8,86,32,cs[1]);txt(`${6-nok}/6`,PAD+LW-53,y+18,cs[2],14,1,"center");txt(nok?nok+" NOK":"100% OK",PAD+LW-53,y+32,cs[2],10,1,"center");
+      let ly=y+46;b.linhas.forEach(l=>{const lh=RH+l.sk.length*15;box(PAD+10,ly,KW,lh-2,"#F2F4F8");txt(l.k,PAD+16,ly+RH/2,"#1F4E78",12,1);
+        box(PAD+10+KW+2,ly,LW-KW-22,RH-2,l.ok?"#C6EFCE":"#FFC7CE");txt(fit(l.t,LW-KW-34,12,1),PAD+KW+20,ly+RH/2-1,l.ok?"#006100":"#9C0006",12,1);
+        l.sk.forEach((s,j)=>txt(s,PAD+KW+20,ly+RH+6+j*15,"#1E5E20",11,0));ly+=lh;});
+      y+=b.h+8;});
+    txt("✔ OK = KPI batido · ✘ = não batido, com o GAP (o que falta no PDV).",PAD,y+12,"#7F7F7F",11);
+    out.push(opt&&opt.canvas?{c,W,H,pdvs:bl.map(b=>b.p.nome)}:await new Promise(r=>c.toBlob(r,"image/png")));}
+  return out;}
+function plExcel(g,desc){
+  const L=[[`Planificador · Setor ${g.setor}`],[`${g.gv}${desc?" · "+desc:""} · ${g.itens.length} PDVs · ${hoje()}`],[],["Cód.","PDV","GV","Setor","Visita","Prioridade","KPIs OK",...KP,...(PLF.skus?["SKUs MP","SKUs RGB","SKUs LN"]:[])]];
+  g.itens.forEach(p=>L.push([p.cod,p.nome,p.gv,p.setor,p.visita,p.prio||"",`${p.ok.filter(v=>v).length}/6`,...KP.map((k,i)=>p.ok[i]?"OK":plGap(p,i)),...(PLF.skus?[3,4,5].map(i=>plSkuTxt(p,i).join("\n")):[])]));
+  L.push([],["OK = KPI batido · demais = GAP (o que falta no PDV)"]);
+  const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=[{wch:9},{wch:34},{wch:16},{wch:7},{wch:8},{wch:13},{wch:8},{wch:28},{wch:30},{wch:30},{wch:16},{wch:16},{wch:16},...(PLF.skus?[{wch:40},{wch:40},{wch:40}]:[])];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+g.itens.length,c:12+(PLF.skus?3:0)}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).slice(0,31));
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
+function carregarJsPDF(){return new Promise((ok,er)=>{if(window.jspdf)return ok(window.jspdf.jsPDF);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.onload=()=>ok(window.jspdf.jsPDF);s.onerror=()=>er(new Error("Não consegui carregar o gerador de PDF (sem internet?)."));document.head.appendChild(s);});}
+async function plPdf(g,desc){const jsPDF=await carregarJsPDF();const pgs=await plImagens(g,desc,{maxH:1075,canvas:true});
+  const doc=new jsPDF({unit:"pt",format:"a4",orientation:"portrait"});const PW=595.28,PH=841.89,M=24;
+  const vis=[...new Set(g.itens.map(p=>p.visita||"–"))];const temVis=vis.length>1;
+  const itens=[];vis.forEach(v=>{if(temVis)itens.push({h:v});g.itens.filter(p=>(p.visita||"–")===v).forEach(p=>itens.push({p}));});
+  let fs=10,rh=15;const cols=2,cw=(PW-2*M)/cols;
+  const topoTxt=temVis?150:96;const linhasDe=(top)=>Math.floor((PH-top-30)/rh);
+  if(itens.length>linhasDe(topoTxt)*cols){fs=8.5;rh=12.5;}
+  const cap1=linhasDe(topoTxt)*cols,capN=linhasDe(70)*cols;const nIdx=itens.length<=cap1?1:1+Math.ceil((itens.length-cap1)/capN);
+  const T=nIdx+pgs.length;
+  const pgPdv={};pgs.forEach((p,i)=>p.pdvs.forEach(n=>{if(!(n in pgPdv))pgPdv[n]=nIdx+1+i;}));
+  const pgVis={};g.itens.forEach(p=>{const v=p.visita||"–";if(!(v in pgVis))pgVis[v]=pgPdv[p.nome];});
+  const corP=p=>{const n=p.ok.filter(x=>!x).length;return n===0?[46,125,50]:n<=2?[201,161,0]:[192,0,0];};
+  const rodape=(n)=>{doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(120,120,120);doc.text(`Pág. ${n} de ${T}`,PW-M,PH-12,{align:"right"});};
+  let pos=0;
+  for(let ip=0;ip<nIdx;ip++){if(ip)doc.addPage("a4","portrait");
+    doc.setFillColor(31,78,120);doc.rect(0,0,PW,6,"F");let y=30;
+    if(ip===0){doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(31,78,120);doc.text(`Planificador · Setor ${g.setor}`,M,y);
+      doc.setFontSize(10);doc.setTextColor(60,60,60);doc.text(g.gv,M,y+15);
+      doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(100,100,100);const ok=g.itens.filter(p=>p.ok.every(x=>x)).length;
+      doc.text(doc.splitTextToSize(`${g.itens.length} PDVs · ${ok} 100% OK${desc?" · "+desc:""} · ${hoje()}`,PW-2*M).slice(0,2),M,y+29);y+=48;
+      if(temVis){doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(31,78,120);doc.text("Visitas – vá para a página indicada:",M,y+4);y+=12;let x=M;
+        vis.forEach(v=>{const t1=v,t2=`pág. ${pgVis[v]}`;const w=78;if(x+w>PW-M){x=M;y+=40;}
+          doc.setFillColor(217,225,242);doc.setDrawColor(31,78,120);doc.roundedRect(x,y,w,34,4,4,"FD");doc.setTextColor(31,78,120);doc.setFontSize(12);doc.text(t1,x+w/2,y+14,{align:"center"});doc.setFontSize(10);doc.setFont("helvetica","normal");doc.text(t2,x+w/2,y+27,{align:"center"});doc.setFont("helvetica","bold");
+          doc.link(x,y,w,34,{pageNumber:pgVis[v]});x+=w+8;});y+=46;}
+      doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(31,78,120);doc.text("PDVs deste PDF – nome e página",M,y+4);doc.setDrawColor(31,78,120);doc.line(M,y+8,PW-M,y+8);y+=22;}
+    else{doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(31,78,120);doc.text(`PDVs deste PDF (continuação) – Setor ${g.setor}`,M,y);doc.line(M,y+5,PW-M,y+5);y+=22;}
+    const lin=Math.floor((PH-y-30)/rh);const sl=itens.slice(pos,pos+lin*cols);pos+=sl.length;
+    sl.forEach((it,k)=>{const c=Math.floor(k/lin),r=k%lin;const x=M+c*cw,yy=y+r*rh;
+      if(it.h){doc.setFillColor(242,244,248);doc.rect(x,yy-fs,cw-8,rh-1,"F");doc.setFont("helvetica","bold");doc.setFontSize(fs);doc.setTextColor(31,78,120);doc.text(`Visita ${it.h}`,x+3,yy);doc.text(`pág. ${pgVis[it.h]}`,x+cw-12,yy,{align:"right"});doc.link(x,yy-fs,cw-8,rh,{pageNumber:pgVis[it.h]});return;}
+      const p=it.p,pg=pgPdv[p.nome],cl=corP(p);doc.setFillColor(...cl);doc.rect(x+2,yy-fs*0.72,fs*0.7,fs*0.7,"F");
+      doc.setFont("helvetica","bold");doc.setFontSize(fs);doc.setTextColor(47,85,151);const suf=`${pg}`;doc.text(suf,x+cw-12,yy,{align:"right"});
+      doc.setFont("helvetica","normal");doc.setTextColor(30,30,30);let nm=p.nome;const mw=cw-30-doc.getTextWidth(suf)-fs;while(nm.length>3&&doc.getTextWidth(nm)>mw)nm=nm.slice(0,-1);if(nm!==p.nome)nm=nm.slice(0,-1)+"…";
+      doc.text(nm,x+fs+4,yy);doc.setDrawColor(225,225,225);doc.line(x,yy+3,x+cw-10,yy+3);doc.link(x,yy-fs,cw-8,rh,{pageNumber:pg});});
+    doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(120,120,120);doc.text("Número à direita = página do cartão. Quadrado: verde = 100% OK · amarelo = 1-2 NOK · vermelho = 3+ NOK.",M,PH-12);rodape(ip+1);}
+  try{if(doc.outline){temVis&&vis.forEach(v=>doc.outline.add(null,`Visita ${v}`,{pageNumber:pgVis[v]}));doc.outline.add(null,"Índice",{pageNumber:1});}}catch(e){}
+  const k=PW/760;
+  pgs.forEach((p,i)=>{const n=nIdx+1+i;doc.addPage("a4","portrait");doc.addImage(p.c.toDataURL("image/jpeg",0.9),"JPEG",0,0,PW,p.H*k);
+    const v=[...new Set(p.pdvs.map(nm=>(g.itens.find(x=>x.nome===nm)||{}).visita||"–"))].join(" / ");
+    doc.setFillColor(31,78,120);doc.roundedRect(PW-168,8,156,20,4,4,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(255,255,255);doc.text(`Pág. ${n}/${T} · ${v}`,PW-90,21,{align:"center"});
+    doc.setFillColor(217,225,242);doc.roundedRect(PW-168,30,156,16,3,3,"F");doc.setTextColor(31,78,120);doc.setFontSize(8);doc.text("Voltar ao índice: pág. 1",PW-90,41,{align:"center"});doc.link(PW-168,30,156,16,{pageNumber:1});
+    rodape(n);});
+  return doc.output("blob");}
+function plHtmlSetor(g,desc){const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+  const vis=[...new Set(g.itens.map(p=>p.visita||"–"))];const temVis=vis.length>1;const vid=v=>"v-"+String(v).replace(/[^\w]/g,"");const pid=p=>"p-"+String(p.cod||p.nome).replace(/[^\w]/g,"");
+  const cor=p=>{const n=p.ok.filter(x=>!x).length;return n===0?"ok":n<=2?"am":"nok";};const ok=g.itens.filter(p=>p.ok.every(x=>x)).length;
+  const sk=(p,i)=>{if(!PLF.skus||i<3)return "";const a=plSkuTxt(p,i);return a.length?`<tr class="sk"><td colspan="2">${a.map(s=>`<span>${esc(s)}</span>`).join(" ")}</td></tr>`:"";};
+  const card=p=>{const n=p.ok.filter(x=>!x).length,c=cor(p);return `<div class="cd ${c}" id="${pid(p)}"><div class="hd"><div><b>${esc(p.nome)}</b><small>Visita ${esc(p.visita||"–")}${p.prio?" · Prioridade "+esc(p.prio):""}</small></div><div class="qt ${c}"><b>${6-n}/6</b><small>${n?n+" NOK":"100% OK"}</small></div></div><table>${KP.map((k,i)=>`<tr><th>${k}</th><td class="${p.ok[i]?"ok":"nok"}">${p.ok[i]?"✔ OK":"✘ "+esc(plGap(p,i))}</td></tr>${sk(p,i)}`).join("")}</table><a class="up" href="#indice">↑ índice</a></div>`;};
+  const css=`*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;color:#222;background:#F4F6F9}header{background:#1F4E78;color:#fff;padding:12px 14px}header h1{margin:0;font-size:18px}header p{margin:4px 0 0;font-size:12px;opacity:.9}
+nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #1F4E78;padding:8px;display:flex;gap:6px;overflow-x:auto;white-space:nowrap}nav a{flex:0 0 auto;text-decoration:none;background:#D9E1F2;color:#1F4E78;font-weight:700;border-radius:16px;padding:7px 12px;font-size:14px}nav a.ix{background:#1F4E78;color:#fff}
+main{padding:10px}h2{color:#1F4E78;font-size:16px;margin:16px 0 8px;border-bottom:2px solid #1F4E78;padding-bottom:3px;scroll-margin-top:60px}
+.ix{list-style:none;padding:0;margin:0;background:#fff;border-radius:6px;border:1px solid #ddd}.ix li a{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid #eee;text-decoration:none;color:#222}.ix li a i{width:12px;height:12px;border-radius:2px;display:inline-block;margin-right:6px;flex:0 0 auto;margin-top:3px}.ix li a span{flex:1}.ix li a em{font-style:normal;font-weight:700;color:#2F5597}
+.cd{background:#fff;border:1px solid #ddd;border-left:6px solid #2E7D32;border-radius:6px;padding:10px;margin:0 0 10px;scroll-margin-top:60px}.cd.am{border-left-color:#C9A100}.cd.nok{border-left-color:#C00000}
+.hd{display:flex;justify-content:space-between;gap:8px}.hd b{color:#1F4E78}.hd small{display:block;color:#666;font-size:12px;margin-top:2px}.qt{border-radius:6px;padding:3px 8px;text-align:center;min-width:64px}.qt b{display:block;font-size:18px;color:inherit}
+.ok{background:#C6EFCE;color:#006100}.am{background:#FFEB9C;color:#9C5700}.nok{background:#FFC7CE;color:#9C0006}.cd.ok,.cd.am,.cd.nok{background:#fff;color:#222}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th{text-align:left;background:#F2F4F8;color:#1F4E78;width:84px;padding:6px;border-bottom:2px solid #fff}td{padding:6px 8px;font-weight:600;border-bottom:2px solid #fff}
+tr.sk td{background:#FAFAFA;color:#1E5E20;font-weight:400;font-size:12px}tr.sk span{display:inline-block;background:#EAF4EA;border:1px solid #C6EFCE;border-radius:10px;padding:1px 7px;margin:2px 2px 0 0}
+.up{display:block;text-align:right;font-size:12px;color:#2F5597;margin-top:6px;text-decoration:none}`;
+  let ixh="";vis.forEach(v=>{if(temVis)ixh+=`<li style="background:#F2F4F8"><a href="#${vid(v)}"><b style="color:#1F4E78">Visita ${esc(v)}</b><em>ir ›</em></a></li>`;g.itens.filter(p=>(p.visita||"–")===v).forEach(p=>{const c=cor(p);ixh+=`<li><a href="#${pid(p)}"><i class="${c}"></i><span>${esc(p.nome)}</span><em>${6-p.ok.filter(x=>!x).length}/6 ›</em></a></li>`;});});
+  let body="";vis.forEach(v=>{body+=`<h2 id="${vid(v)}">Visita ${esc(v)}</h2>`;g.itens.filter(p=>(p.visita||"–")===v).forEach(p=>body+=card(p));});
+  const h=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Planificador Setor ${esc(g.setor)}</title><style>${css}</style></head><body>
+<header id="topo"><h1>Planificador · Setor ${esc(g.setor)}</h1><p>${esc(g.gv)} · ${g.itens.length} PDVs · ${ok} 100% OK${desc?" · "+esc(desc):""} · ${hoje()}</p></header>
+<nav><a class="ix" href="#indice">☰ Índice</a>${temVis?vis.map(v=>`<a href="#${vid(v)}">${esc(v)}</a>`).join(""):""}</nav>
+<main><h2 id="indice">PDVs deste arquivo – toque para abrir</h2><ul class="ix">${ixh}</ul>${body}<p style="font-size:11px;color:#777">✔ OK = KPI batido · ✘ = não batido, com o GAP (o que falta no PDV).</p></main></body></html>`;
+  return new Blob([h],{type:"text/html;charset=utf-8"});}
+async function plExportarZip(tipo){
+  const F=PLF;const L=plFiltrados(true);const G={};L.forEach(p=>{const k=p.gv+"|"+p.setor;(G[k]=G[k]||{gv:p.gv,setor:p.setor,itens:[]}).itens.push(p);});
+  const grupos=Object.values(G).sort((a,b)=>(a.gv+a.setor).localeCompare(b.gv+b.setor,"pt-BR",{numeric:true}));
+  if(!grupos.length){alert("Nenhum PDV para os filtros atuais.");return;}
+  grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
+  const desc=plDesc(false);
+  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");const dia=new Date().toISOString().slice(0,10);
+  const nomeZip=`Planificador_por_Setor_${F.gv.length===1?limpa(F.gv[0])+"_":""}${F.visita.length===1?"Visita_"+limpa(F.visita[0])+"_":""}${({img:"Imagens",pdf:"PDF",html:"Celular",xlsx:"Excel"})[tipo]}_${dia}.zip`;
+  if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${({img:"imagem",pdf:"PDF",html:"página para celular (HTML)",xlsx:"Excel"})[tipo]}, um por Setor, em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
+  let handle=null;if(window.showSaveFilePicker){try{handle=await window.showSaveFilePicker({suggestedName:nomeZip,types:[{description:"Arquivo ZIP",accept:{"application/zip":[".zip"]}}]});}catch(e){if(e.name==="AbortError")return;}}
+  try{const JSZip=await carregarJSZip();const z=new JSZip();
+    for(const g of grupos){setSalvo(`Gerando Setor ${g.setor}…`);const base=`Planificador_Setor_${limpa(g.setor)}_${limpa(g.gv)}${F.visita.length===1?"_Visita_"+limpa(F.visita[0]):""}`;
+      if(tipo==="html"){z.file(base+".html",plHtmlSetor(g,desc));}else if(tipo==="pdf"){z.file(base+".pdf",await plPdf(g,desc));}else if(tipo==="img"){const imgs=await plImagens(g,desc);imgs.forEach((b,i)=>z.file(base+(imgs.length>1?`_parte${i+1}`:"")+".png",b));}else z.file(base+".xlsx",plExcel(g,desc));}
+    setSalvo("Compactando…");const blob=await z.generateAsync({type:"blob",compression:"DEFLATE"});
+    if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();setSalvo(`📦 ZIP salvo: ${handle.name} (${grupos.length} setores)`);}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nomeZip;document.body.appendChild(a);a.click();a.remove();setSalvo(`📦 ZIP baixado em Downloads (${grupos.length} setores)`);}
+  }catch(e){console.error(e);alert("Erro ao gerar o ZIP: "+e.message);setSalvo("⚠ Erro ao gerar ZIP","#FFC7CE");}
+}
+
+/* ---------- LN ---------- */
+let LNF={gv:"Todos",setor:"Todos",visita:"Todos",marca:"Todas",sit:"Todos",busca:"",meta:4};
+function lnLista(){if(!D.ln)return null;const bm={};D.pdvs.forEach(p=>bm[p.nome]=p);
+  return Object.keys(D.ln).filter(n=>n!=="__semNome").map(n=>{const p=bm[n];const sk=D.ln[n].slice().sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));return{nome:n,cod:p?p.cod:(parseInt(n)||""),gv:p?p.gv:"Sem GV",setor:p?String(p.setor):"",visita:p?p.visita:"",sk,q:sk.length};});}
+function renderLN(){const el=document.getElementById("ln");const all=lnLista();
+  if(!all){el.innerHTML=`<div class="card">Aba "LN" não encontrada na planilha (ou dados ainda carregando). Clique em 🔄 Atualizar dados.</div>`;return;}
+  const F=LNF,mt=Number(F.meta)||4,b=F.busca.toLowerCase();
+  const marcas=uniq(all.flatMap(x=>x.sk.map(s=>s[2]).filter(v=>v)));
+  const setores=uniq(all.filter(x=>F.gv==="Todos"||x.gv===F.gv).map(x=>x.setor).filter(s=>s!==""));
+  const L=all.filter(x=>(F.gv==="Todos"||x.gv===F.gv)&&(F.setor==="Todos"||x.setor===F.setor)&&(F.visita==="Todos"||x.visita===F.visita)&&(F.marca==="Todas"||x.sk.some(s=>s[2]===F.marca))&&(!b||(x.nome+" "+x.cod).toLowerCase().includes(b))&&(F.sit==="Todos"||(F.sit==="Atingiu a meta"&&x.q>=mt)||(F.sit==="Abaixo da meta"&&x.q<mt)||(F.sit==="Nenhum SKU"&&x.q===0)));
+  L.sort((a,c)=>a.gv.localeCompare(c.gv)||a.setor.localeCompare(c.setor,"pt-BR",{numeric:true})||a.visita.localeCompare(c.visita)||a.nome.localeCompare(c.nome));
+  const at=L.filter(x=>x.q>=mt).length,zero=L.filter(x=>x.q===0).length;
+  const sel=(id,lab,arr,v,t="Todos")=>`<label>${lab}<select id="${id}">${opts(arr,v,t)}</select></label>`;
+  const filtroTxt=[F.gv!=="Todos"?F.gv:"",F.setor!=="Todos"?"Setor "+F.setor:"",F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
+  let h=`<div class="card"><h2>LN – SKUs comprados por PDV</h2><div class="filtros noprint">${sel("lnGv","Gerente (GV)",D.gvs,F.gv)}${sel("lnSt","Setor",setores,F.setor)}${sel("lnVi","Visita",D.visitas,F.visita)}${sel("lnMa","Família comprada",marcas,F.marca,"Todas")}<label>Situação<select id="lnSi">${["Todos","Atingiu a meta","Abaixo da meta","Nenhum SKU"].map(v=>`<option ${v===F.sit?"selected":""}>${v}</option>`).join("")}</select></label><label>Meta SKUs/PDV<input id="lnMt" type="number" min="1" max="50" value="${mt}" style="width:80px;min-width:0"></label><label>Buscar PDV<input id="lnBu" value="${F.busca}" placeholder="nome ou código"></label><span class="cont"><button class="btn" id="lnPr">🖨 Imprimir / PDF</button> <button class="btn" id="lnZi" title="Uma imagem por Setor, em um único ZIP">📦 ZIP por Setor – Imagens</button> <button class="btn" id="lnZx" title="Um Excel por Setor, em um único ZIP">📦 ZIP por Setor – Excel</button></span></div>
+  <div class="nota">${D.ln.__semNome?"<b style=\"color:#C00000\">⚠ A aba LN do arquivo salvo não tem a coluna Nome Abreviado Produto — atualize o Power BI, salve a planilha e clique em 🔄 Atualizar dados.</b><br>":""}Regra: cada PDV deve comprar ${mt} SKUs LN distintos. Só aparecem os SKUs comprados (Código · Nome abreviado).${filtroTxt?" Filtro: "+filtroTxt+".":""} ${hoje()}</div>
+  <div class="lnkpis">${[["PDVs",fmt(L.length),""],["Atingiram",fmt(at),"ok"],["Abaixo da meta",fmt(L.length-at),"am"],["Sem nenhum SKU",fmt(zero),"nok"],["% atingiram",L.length?pct(at/L.length):"–",""]].map(k=>`<div class="kpi"><div class="n">${k[0]}</div><div class="v ${k[2]}" style="border-radius:4px">${k[1]}</div></div>`).join("")}</div>
+  <div class="lncards">`;
+  let last="";
+  L.forEach(x=>{const g=x.gv+" · Setor "+(x.setor||"–");if(g!==last){h+=`<div class="lnsep">${g}</div>`;last=g;}
+    const c=x.q>=mt?"ok":x.q===0?"nok":"am",st=x.q>=mt?"✔ Atingiu":x.q===0?"✘ Nenhum":"Faltam "+(mt-x.q);
+    h+=`<div class="lncard lc-${c}"><div class="lnhead"><div><div class="lnnome">${x.nome}</div><div class="lnsub">${x.gv} · Setor ${x.setor||"–"} · Visita ${x.visita||"–"}</div></div><div class="lnqt ${c}"><b>${x.q}</b><span>${st}</span></div></div>${x.q?`<div class="lnchips">${x.sk.map(s=>`<span class="chip"><b>${s[1]}</b>${s[0]?" · "+s[0]:""}</span>`).join("")}</div>`:`<div class="lnsub" style="margin-top:6px">Nenhum SKU LN comprado</div>`}</div>`;});
+  if(!L.length)h+=`<div class="lnsep">Nenhum PDV para os filtros</div>`;
+  h+=`</div></div>`;el.innerHTML=h;
+  const on=(id,k)=>document.getElementById(id).onchange=e=>{F[k]=e.target.value;if(k==="gv")F.setor="Todos";renderLN();};
+  on("lnGv","gv");on("lnSt","setor");on("lnVi","visita");on("lnMa","marca");on("lnSi","sit");on("lnMt","meta");
+  document.getElementById("lnBu").oninput=e=>{F.busca=e.target.value;clearTimeout(window._l);window._l=setTimeout(()=>{renderLN();const i=document.getElementById("lnBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  document.getElementById("lnPr").onclick=()=>window.print();
+  document.getElementById("lnZi").onclick=()=>lnExportarZip("img");
+  document.getElementById("lnZx").onclick=()=>lnExportarZip("xlsx");
+}
+
+/* ---------- LN: exportação por Setor em ZIP ---------- */
+function lnFiltrar(all,F,mt,usaSetor){const b=F.busca.toLowerCase();
+  return all.filter(x=>(F.gv==="Todos"||x.gv===F.gv)&&(!usaSetor||F.setor==="Todos"||x.setor===F.setor)&&(F.visita==="Todos"||x.visita===F.visita)&&(F.marca==="Todas"||x.sk.some(s=>s[2]===F.marca))&&(!b||(x.nome+" "+x.cod).toLowerCase().includes(b))&&(F.sit==="Todos"||(F.sit==="Atingiu a meta"&&x.q>=mt)||(F.sit==="Abaixo da meta"&&x.q<mt)||(F.sit==="Nenhum SKU"&&x.q===0)));}
+function carregarJSZip(){return new Promise((ok,er)=>{if(window.JSZip)return ok(window.JSZip);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";s.onload=()=>ok(window.JSZip);s.onerror=()=>er(new Error("Não consegui carregar o compactador (sem internet?)."));document.head.appendChild(s);});}
+function lnImagem(g,mt,desc){
+  const W=1100,PAD=24,S=2,cN=400,cQ=110,cS=W-PAD*2-cN-cQ;
+  const m=document.createElement("canvas").getContext("2d");const F=(sz,b)=>`${b?"600 ":""}${sz}px "Segoe UI",Arial,sans-serif`;
+  const wrapItens=(itens,w)=>{m.font=F(12);const ls=[];let cur="";itens.forEach(t=>{const n=cur?cur+"   •   "+t:t;if(cur&&m.measureText(n).width>w){ls.push(cur);cur=t;}else cur=n;});if(cur)ls.push(cur);return ls;};
+  const R=g.itens.map(x=>{const ls=x.q?wrapItens(x.sk.map(s=>s[1]+(s[0]?" · "+s[0]:"")),cS-20):["Nenhum SKU LN comprado"];return{x,ls,h:Math.max(46,ls.length*18+16)};});
+  const at=g.itens.filter(x=>x.q>=mt).length,zero=g.itens.filter(x=>x.q===0).length;
+  const H=PAD+96+34+R.reduce((a,r)=>a+r.h,0)+40;
+  const c=document.createElement("canvas");c.width=W*S;c.height=H*S;const x=c.getContext("2d");x.scale(S,S);
+  const box=(X,Y,w,h,f)=>{x.fillStyle=f;x.fillRect(X,Y,w,h);};const txt=(t,X,Y,col,sz,b,al="left")=>{x.font=F(sz,b);x.fillStyle=col;x.textAlign=al;x.textBaseline="middle";x.fillText(t,X,Y);};
+  const fit=(t,w,sz,b)=>{x.font=F(sz,b);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…";};
+  box(0,0,W,H,"#FFFFFF");box(0,0,W,6,"#1F4E78");
+  let y=PAD;txt(`LN – SKUs comprados · Setor ${g.setor||"–"}`,PAD,y+12,"#1F4E78",22,1);
+  txt(`${g.gv}${desc?"  ·  "+desc:""}  ·  Meta ${mt} SKUs/PDV  ·  ${hoje()}`,PAD,y+40,"#595959",13);
+  const kp=[["PDVs",g.itens.length,"#F2F2F2","#222"],["Atingiram",at,"#C6EFCE","#006100"],["Abaixo da meta",g.itens.length-at,"#FFEB9C","#9C5700"],["Sem nenhum SKU",zero,"#FFC7CE","#9C0006"],["% atingiram",g.itens.length?pct(at/g.itens.length):"–","#D9E1F2","#1F4E78"]];
+  let X=PAD;kp.forEach(k=>{const w=200;box(X,y+56,w-8,30,k[2]);txt(k[0]+": ",X+8,y+71,k[3],12);x.font=F(12);const lw=x.measureText(k[0]+": ").width;txt(String(typeof k[1]==="number"?fmt(k[1]):k[1]),X+8+lw,y+71,k[3],14,1);X+=w;});
+  y+=96;box(PAD,y,W-PAD*2,30,"#1F4E78");txt("PDV",PAD+12,y+15,"#FFF",12,1);txt("SKUs (Qtde)",PAD+cN+cQ/2,y+15,"#FFF",12,1,"center");txt("SKUs comprados (Código · Nome abreviado)",PAD+cN+cQ+10,y+15,"#FFF",12,1);y+=34;
+  R.forEach((r,i)=>{const o=r.x,cs=o.q>=mt?["#2E7D32","#C6EFCE","#006100","✔ Atingiu"]:o.q===0?["#C00000","#FFC7CE","#9C0006","✘ Nenhum"]:["#C9A100","#FFEB9C","#9C5700","Faltam "+(mt-o.q)];
+    if(i%2)box(PAD,y,W-PAD*2,r.h,"#FAFAFA");box(PAD,y,5,r.h,cs[0]);
+    txt(fit(o.nome,cN-24,13,1),PAD+12,y+16,"#1F4E78",13,1);txt(`Visita ${o.visita||"–"}`,PAD+12,y+34,"#666",11);
+    box(PAD+cN+10,y+6,cQ-20,r.h-12,cs[1]);txt(String(o.q),PAD+cN+cQ/2,y+r.h/2-7,cs[2],18,1,"center");txt(cs[3],PAD+cN+cQ/2,y+r.h/2+11,cs[2],10,1,"center");
+    r.ls.forEach((l,j)=>txt(l,PAD+cN+cQ+10,y+17+j*18,o.q?"#1E5E20":"#888",12,0));
+    x.strokeStyle="#E0E0E0";x.beginPath();x.moveTo(PAD,y+r.h-.5);x.lineTo(W-PAD,y+r.h-.5);x.stroke();y+=r.h;});
+  txt("Somente SKUs LN comprados no mês. Verde = atingiu a meta · Amarelo = abaixo · Vermelho = nenhum SKU.",PAD,y+18,"#7F7F7F",11);
+  return new Promise(res=>c.toBlob(res,"image/png"));
+}
+function lnExcel(g,mt,desc){
+  const L=[[`LN – SKUs comprados · Setor ${g.setor||"–"}`],[`${g.gv}${desc?" · "+desc:""} · Meta ${mt} SKUs/PDV · ${hoje()}`],[],["Cód.","PDV","GV","Setor","Visita","SKUs distintos","Status","SKUs comprados (Código · Nome abreviado)"]];
+  g.itens.forEach(o=>L.push([o.cod,o.nome,o.gv,o.setor,o.visita,o.q,o.q>=mt?"Atingiu":o.q===0?"Nenhum":"Faltam "+(mt-o.q),o.sk.map(s=>s[1]+(s[0]?" · "+s[0]:"")).join("\n")]));
+  const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=[{wch:9},{wch:38},{wch:16},{wch:7},{wch:7},{wch:10},{wch:10},{wch:60}];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+g.itens.length,c:7}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).slice(0,31));
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+async function lnExportarZip(tipo){
+  const all=lnLista();if(!all)return;const F=LNF,mt=Number(F.meta)||4;
+  const L=lnFiltrar(all,F,mt,true);const G={};L.forEach(o=>{const k=o.gv+"|"+o.setor;(G[k]=G[k]||{gv:o.gv,setor:o.setor,itens:[]}).itens.push(o);});
+  const grupos=Object.values(G).sort((a,b)=>(a.gv+a.setor).localeCompare(b.gv+b.setor,"pt-BR",{numeric:true}));
+  if(!grupos.length){alert("Nenhum PDV para os filtros atuais.");return;}
+  grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
+  const desc=[F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
+  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
+  const dia=new Date().toISOString().slice(0,10);
+  const nomeZip=`LN_por_Setor_${F.gv!=="Todos"?limpa(F.gv)+"_":""}${F.visita!=="Todos"?"Visita_"+limpa(F.visita)+"_":""}${tipo==="img"?"Imagens":"Excel"}_${dia}.zip`;
+  if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por Setor, compactados em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
+  let handle=null;
+  if(window.showSaveFilePicker){try{handle=await window.showSaveFilePicker({suggestedName:nomeZip,types:[{description:"Arquivo ZIP",accept:{"application/zip":[".zip"]}}]});}catch(e){if(e.name==="AbortError")return;}}
+  try{
+    const JSZip=await carregarJSZip();const z=new JSZip();
+    for(const g of grupos){setSalvo(`Gerando Setor ${g.setor}…`);const nm=`LN_Setor_${limpa(g.setor)}_${limpa(g.gv)}${F.visita!=="Todos"?"_Visita_"+limpa(F.visita):""}.${tipo==="img"?"png":"xlsx"}`;z.file(nm,tipo==="img"?await lnImagem(g,mt,desc):lnExcel(g,mt,desc));}
+    setSalvo("Compactando…");const blob=await z.generateAsync({type:"blob",compression:"DEFLATE"});
+    if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();setSalvo(`📦 ZIP salvo: ${handle.name} (${grupos.length} setores)`);}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nomeZip;document.body.appendChild(a);a.click();a.remove();setSalvo(`📦 ZIP baixado em Downloads (${grupos.length} setores)`);}
+  }catch(e){console.error(e);alert("Erro ao gerar o ZIP: "+e.message);setSalvo("⚠ Erro ao gerar ZIP","#FFC7CE");}
+}
+/* ---------- RGB ---------- */
+let RGBF={gv:"Todos",setor:"Todos",visita:"Todos",marca:"Todas",sit:"Todos",busca:"",meta:"Base"};
+const MTbase=()=>{const m=String(RGBF.meta).trim();return m===""||/base/i.test(m)||!(Number(m)>0);};
+const MT=x=>MTbase()?(x.mb||1):Number(RGBF.meta);
+const MTL=()=>MTbase()?"RGB META de cada PDV":RGBF.meta+" SKUs/PDV";
+function rgbLista(){if(!D.rgb)return null;const bm={};D.pdvs.forEach(p=>bm[p.nome]=p);const fq={};D.pdvs.forEach(p=>{if(p.rgbMeta>0)fq[p.rgbMeta]=(fq[p.rgbMeta]||0)+1;});const MD=Number(Object.keys(fq).sort((a,b)=>fq[b]-fq[a])[0])||1;
+  return Object.keys(D.rgb).filter(n=>n!=="__semNome").map(n=>{const p=bm[n];const sk=D.rgb[n].slice().sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));return{mb:p&&p.rgbMeta>0?p.rgbMeta:MD,nome:n,cod:p?p.cod:(parseInt(n)||""),gv:p?p.gv:"Sem GV",setor:p?String(p.setor):"",visita:p?p.visita:"",sk,q:sk.length};});}
+function renderRGB(){const el=document.getElementById("rgb");const all=rgbLista();
+  if(!all){el.innerHTML=`<div class="card">Aba "rgb" não encontrada na planilha (ou dados ainda carregando). Clique em 🔄 Atualizar dados.</div>`;return;}
+  const F=RGBF,mt=MTL(),b=F.busca.toLowerCase();
+  const marcas=uniq(all.flatMap(x=>x.sk.map(s=>s[2]).filter(v=>v)));
+  const setores=uniq(all.filter(x=>F.gv==="Todos"||x.gv===F.gv).map(x=>x.setor).filter(s=>s!==""));
+  const L=all.filter(x=>(F.gv==="Todos"||x.gv===F.gv)&&(F.setor==="Todos"||x.setor===F.setor)&&(F.visita==="Todos"||x.visita===F.visita)&&(F.marca==="Todas"||x.sk.some(s=>s[2]===F.marca))&&(!b||(x.nome+" "+x.cod).toLowerCase().includes(b))&&(F.sit==="Todos"||(F.sit==="Atingiu a meta"&&x.q>=MT(x))||(F.sit==="Abaixo da meta"&&x.q<MT(x))||(F.sit==="Nenhum SKU"&&x.q===0)));
+  L.sort((a,c)=>a.gv.localeCompare(c.gv)||a.setor.localeCompare(c.setor,"pt-BR",{numeric:true})||a.visita.localeCompare(c.visita)||a.nome.localeCompare(c.nome));
+  const at=L.filter(x=>x.q>=MT(x)).length,zero=L.filter(x=>x.q===0).length;
+  const sel=(id,lab,arr,v,t="Todos")=>`<label>${lab}<select id="${id}">${opts(arr,v,t)}</select></label>`;
+  const filtroTxt=[F.gv!=="Todos"?F.gv:"",F.setor!=="Todos"?"Setor "+F.setor:"",F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
+  let h=`<div class="card"><h2>RGB – SKUs comprados por PDV</h2><div class="filtros noprint">${sel("rgGv","Gerente (GV)",D.gvs,F.gv)}${sel("rgSt","Setor",setores,F.setor)}${sel("rgVi","Visita",D.visitas,F.visita)}${sel("rgMa","Família comprada",marcas,F.marca,"Todas")}<label>Situação<select id="rgSi">${["Todos","Atingiu a meta","Abaixo da meta","Nenhum SKU"].map(v=>`<option ${v===F.sit?"selected":""}>${v}</option>`).join("")}</select></label><label>Meta SKUs/PDV<input id="rgMt" value="${F.meta}" placeholder="Base" title="Base = RGB META de cada PDV; ou digite um número" style="width:80px;min-width:0"></label></label><label>Buscar PDV<input id="rgBu" value="${F.busca}" placeholder="nome ou código"></label><span class="cont"><button class="btn" id="rgPr">🖨 Imprimir / PDF</button> <button class="btn" id="rgZi" title="Uma imagem por Setor, em um único ZIP">📦 ZIP por Setor – Imagens</button> <button class="btn" id="rgZx" title="Um Excel por Setor, em um único ZIP">📦 ZIP por Setor – Excel</button></span></div>
+  <div class="nota">${D.rgb.__semNome?"<b style=\"color:#C00000\">⚠ A aba rgb do arquivo salvo não tem a coluna Nome Abreviado Produto — atualize o Power BI, salve a planilha e clique em 🔄 Atualizar dados.</b><br>":""}Regra: cada PDV deve atingir a meta de SKUs RGB distintos (${mt}). Só aparecem os SKUs comprados (Código · Nome abreviado).${filtroTxt?" Filtro: "+filtroTxt+".":""} ${hoje()}</div>
+  <div class="lnkpis">${[["PDVs",fmt(L.length),""],["Atingiram",fmt(at),"ok"],["Abaixo da meta",fmt(L.length-at),"am"],["Sem nenhum SKU",fmt(zero),"nok"],["% atingiram",L.length?pct(at/L.length):"–",""]].map(k=>`<div class="kpi"><div class="n">${k[0]}</div><div class="v ${k[2]}" style="border-radius:4px">${k[1]}</div></div>`).join("")}</div>
+  <div class="lncards">`;
+  let last="";
+  L.forEach(x=>{const g=x.gv+" · Setor "+(x.setor||"–");if(g!==last){h+=`<div class="lnsep">${g}</div>`;last=g;}
+    const c=x.q>=MT(x)?"ok":x.q===0?"nok":"am",st=x.q>=MT(x)?"✔ Atingiu (meta "+MT(x)+")":x.q===0?"✘ Nenhum (meta "+MT(x)+")":"Faltam "+(MT(x)-x.q);
+    h+=`<div class="lncard lc-${c}"><div class="lnhead"><div><div class="lnnome">${x.nome}</div><div class="lnsub">${x.gv} · Setor ${x.setor||"–"} · Visita ${x.visita||"–"}</div></div><div class="lnqt ${c}"><b>${x.q}</b><span>${st}</span></div></div>${x.q?`<div class="lnchips">${x.sk.map(s=>`<span class="chip"><b>${s[1]}</b>${s[0]?" · "+s[0]:""}</span>`).join("")}</div>`:`<div class="lnsub" style="margin-top:6px">Nenhum SKU RGB comprado</div>`}</div>`;});
+  if(!L.length)h+=`<div class="lnsep">Nenhum PDV para os filtros</div>`;
+  h+=`</div></div>`;el.innerHTML=h;
+  const on=(id,k)=>document.getElementById(id).onchange=e=>{F[k]=e.target.value;if(k==="gv")F.setor="Todos";renderRGB();};
+  on("rgGv","gv");on("rgSt","setor");on("rgVi","visita");on("rgMa","marca");on("rgSi","sit");on("rgMt","meta");
+  document.getElementById("rgBu").oninput=e=>{F.busca=e.target.value;clearTimeout(window._rg);window._rg=setTimeout(()=>{renderRGB();const i=document.getElementById("rgBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  document.getElementById("rgPr").onclick=()=>window.print();
+  document.getElementById("rgZi").onclick=()=>rgbExportarZip("img");
+  document.getElementById("rgZx").onclick=()=>rgbExportarZip("xlsx");
+}
+
+/* ---------- RGB: ZIP ---------- */
+function rgbFiltrar(all,F,mt,usaSetor){const b=F.busca.toLowerCase();
+  return all.filter(x=>(F.gv==="Todos"||x.gv===F.gv)&&(!usaSetor||F.setor==="Todos"||x.setor===F.setor)&&(F.visita==="Todos"||x.visita===F.visita)&&(F.marca==="Todas"||x.sk.some(s=>s[2]===F.marca))&&(!b||(x.nome+" "+x.cod).toLowerCase().includes(b))&&(F.sit==="Todos"||(F.sit==="Atingiu a meta"&&x.q>=MT(x))||(F.sit==="Abaixo da meta"&&x.q<MT(x))||(F.sit==="Nenhum SKU"&&x.q===0)));}
+function carregarJSZip(){return new Promise((ok,er)=>{if(window.JSZip)return ok(window.JSZip);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";s.onload=()=>ok(window.JSZip);s.onerror=()=>er(new Error("Não consegui carregar o compactador (sem internet?)."));document.head.appendChild(s);});}
+function rgbImagem(g,mt,desc){
+  const W=1100,PAD=24,S=2,cN=400,cQ=110,cS=W-PAD*2-cN-cQ;
+  const m=document.createElement("canvas").getContext("2d");const F=(sz,b)=>`${b?"600 ":""}${sz}px "Segoe UI",Arial,sans-serif`;
+  const wrapItens=(itens,w)=>{m.font=F(12);const ls=[];let cur="";itens.forEach(t=>{const n=cur?cur+"   •   "+t:t;if(cur&&m.measureText(n).width>w){ls.push(cur);cur=t;}else cur=n;});if(cur)ls.push(cur);return ls;};
+  const R=g.itens.map(x=>{const ls=x.q?wrapItens(x.sk.map(s=>s[1]+(s[0]?" · "+s[0]:"")),cS-20):["Nenhum SKU RGB comprado"];return{x,ls,h:Math.max(46,ls.length*18+16)};});
+  const at=g.itens.filter(x=>x.q>=MT(x)).length,zero=g.itens.filter(x=>x.q===0).length;
+  const H=PAD+96+34+R.reduce((a,r)=>a+r.h,0)+40;
+  const c=document.createElement("canvas");c.width=W*S;c.height=H*S;const x=c.getContext("2d");x.scale(S,S);
+  const box=(X,Y,w,h,f)=>{x.fillStyle=f;x.fillRect(X,Y,w,h);};const txt=(t,X,Y,col,sz,b,al="left")=>{x.font=F(sz,b);x.fillStyle=col;x.textAlign=al;x.textBaseline="middle";x.fillText(t,X,Y);};
+  const fit=(t,w,sz,b)=>{x.font=F(sz,b);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…";};
+  box(0,0,W,H,"#FFFFFF");box(0,0,W,6,"#1F4E78");
+  let y=PAD;txt(`RGB – SKUs comprados · Setor ${g.setor||"–"}`,PAD,y+12,"#1F4E78",22,1);
+  txt(`${g.gv}${desc?"  ·  "+desc:""}  ·  Meta: ${mt}  ·  ${hoje()}`,PAD,y+40,"#595959",13);
+  const kp=[["PDVs",g.itens.length,"#F2F2F2","#222"],["Atingiram",at,"#C6EFCE","#006100"],["Abaixo da meta",g.itens.length-at,"#FFEB9C","#9C5700"],["Sem nenhum SKU",zero,"#FFC7CE","#9C0006"],["% atingiram",g.itens.length?pct(at/g.itens.length):"–","#D9E1F2","#1F4E78"]];
+  let X=PAD;kp.forEach(k=>{const w=200;box(X,y+56,w-8,30,k[2]);txt(k[0]+": ",X+8,y+71,k[3],12);x.font=F(12);const lw=x.measureText(k[0]+": ").width;txt(String(typeof k[1]==="number"?fmt(k[1]):k[1]),X+8+lw,y+71,k[3],14,1);X+=w;});
+  y+=96;box(PAD,y,W-PAD*2,30,"#1F4E78");txt("PDV",PAD+12,y+15,"#FFF",12,1);txt("SKUs (Qtde)",PAD+cN+cQ/2,y+15,"#FFF",12,1,"center");txt("SKUs comprados (Código · Nome abreviado)",PAD+cN+cQ+10,y+15,"#FFF",12,1);y+=34;
+  R.forEach((r,i)=>{const o=r.x,cs=o.q>=MT(o)?["#2E7D32","#C6EFCE","#006100","✔ Atingiu"]:o.q===0?["#C00000","#FFC7CE","#9C0006","✘ Nenhum"]:["#C9A100","#FFEB9C","#9C5700","Faltam "+(MT(o)-o.q)];
+    if(i%2)box(PAD,y,W-PAD*2,r.h,"#FAFAFA");box(PAD,y,5,r.h,cs[0]);
+    txt(fit(o.nome,cN-24,13,1),PAD+12,y+16,"#1F4E78",13,1);txt(`Visita ${o.visita||"–"}`,PAD+12,y+34,"#666",11);
+    box(PAD+cN+10,y+6,cQ-20,r.h-12,cs[1]);txt(String(o.q),PAD+cN+cQ/2,y+r.h/2-7,cs[2],18,1,"center");txt(cs[3],PAD+cN+cQ/2,y+r.h/2+11,cs[2],10,1,"center");
+    r.ls.forEach((l,j)=>txt(l,PAD+cN+cQ+10,y+17+j*18,o.q?"#1E5E20":"#888",12,0));
+    x.strokeStyle="#E0E0E0";x.beginPath();x.moveTo(PAD,y+r.h-.5);x.lineTo(W-PAD,y+r.h-.5);x.stroke();y+=r.h;});
+  txt("Somente SKUs RGB comprados no mês. Verde = atingiu a meta · Amarelo = abaixo · Vermelho = nenhum SKU.",PAD,y+18,"#7F7F7F",11);
+  return new Promise(res=>c.toBlob(res,"image/png"));
+}
+function rgbExcel(g,mt,desc){
+  const L=[[`RGB – SKUs comprados · Setor ${g.setor||"–"}`],[`${g.gv}${desc?" · "+desc:""} · Meta: ${mt} · ${hoje()}`],[],["Cód.","PDV","GV","Setor","Visita","SKUs distintos","Status","SKUs comprados (Código · Nome abreviado)"]];
+  g.itens.forEach(o=>L.push([o.cod,o.nome,o.gv,o.setor,o.visita,o.q,o.q>=MT(o)?"Atingiu":o.q===0?"Nenhum":"Faltam "+(MT(o)-o.q),o.sk.map(s=>s[1]+(s[0]?" · "+s[0]:"")).join("\n")]));
+  const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=[{wch:9},{wch:38},{wch:16},{wch:7},{wch:7},{wch:10},{wch:10},{wch:60}];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+g.itens.length,c:7}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).slice(0,31));
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+async function rgbExportarZip(tipo){
+  const all=rgbLista();if(!all)return;const F=RGBF,mt=MTL();
+  const L=rgbFiltrar(all,F,mt,true);const G={};L.forEach(o=>{const k=o.gv+"|"+o.setor;(G[k]=G[k]||{gv:o.gv,setor:o.setor,itens:[]}).itens.push(o);});
+  const grupos=Object.values(G).sort((a,b)=>(a.gv+a.setor).localeCompare(b.gv+b.setor,"pt-BR",{numeric:true}));
+  if(!grupos.length){alert("Nenhum PDV para os filtros atuais.");return;}
+  grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
+  const desc=[F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
+  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
+  const dia=new Date().toISOString().slice(0,10);
+  const nomeZip=`RGB_por_Setor_${F.gv!=="Todos"?limpa(F.gv)+"_":""}${F.visita!=="Todos"?"Visita_"+limpa(F.visita)+"_":""}${tipo==="img"?"Imagens":"Excel"}_${dia}.zip`;
+  if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por Setor, compactados em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
+  let handle=null;
+  if(window.showSaveFilePicker){try{handle=await window.showSaveFilePicker({suggestedName:nomeZip,types:[{description:"Arquivo ZIP",accept:{"application/zip":[".zip"]}}]});}catch(e){if(e.name==="AbortError")return;}}
+  try{
+    const JSZip=await carregarJSZip();const z=new JSZip();
+    for(const g of grupos){setSalvo(`Gerando Setor ${g.setor}…`);const nm=`RGB_Setor_${limpa(g.setor)}_${limpa(g.gv)}${F.visita!=="Todos"?"_Visita_"+limpa(F.visita):""}.${tipo==="img"?"png":"xlsx"}`;z.file(nm,tipo==="img"?await rgbImagem(g,mt,desc):rgbExcel(g,mt,desc));}
+    setSalvo("Compactando…");const blob=await z.generateAsync({type:"blob",compression:"DEFLATE"});
+    if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();setSalvo(`📦 ZIP salvo: ${handle.name} (${grupos.length} setores)`);}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nomeZip;document.body.appendChild(a);a.click();a.remove();setSalvo(`📦 ZIP baixado em Downloads (${grupos.length} setores)`);}
+  }catch(e){console.error(e);alert("Erro ao gerar o ZIP: "+e.message);setSalvo("⚠ Erro ao gerar ZIP","#FFC7CE");}
+}
+/* ---------- MP ---------- */
+let MPF={gv:"Todos",setor:"Todos",visita:"Todos",marca:"Todas",sit:"Todos",busca:"",meta:"Base"};
+const MPbase=()=>{const m=String(MPF.meta).trim();return m===""||/base/i.test(m)||!(Number(m)>0);};
+const MPT=x=>MPbase()?(x.mb||1):Number(MPF.meta);
+const MPL=()=>MPbase()?"MP META de cada PDV":MPF.meta+" SKUs/PDV";
+function mpLista(){if(!D.mp)return null;const bm={};D.pdvs.forEach(p=>bm[p.nome]=p);const fq={};D.pdvs.forEach(p=>{if(p.mpMeta>0)fq[p.mpMeta]=(fq[p.mpMeta]||0)+1;});const MD=Number(Object.keys(fq).sort((a,b)=>fq[b]-fq[a])[0])||1;
+  return Object.keys(D.mp).filter(n=>n!=="__semNome").map(n=>{const p=bm[n];const sk=D.mp[n].slice().sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));return{mb:p&&p.mpMeta>0?p.mpMeta:MD,nome:n,cod:p?p.cod:(parseInt(n)||""),gv:p?p.gv:"Sem GV",setor:p?String(p.setor):"",visita:p?p.visita:"",sk,q:sk.length};});}
+function renderMP(){const el=document.getElementById("mp");const all=mpLista();
+  if(!all){el.innerHTML=`<div class="card">Aba "mpb" não encontrada na planilha (ou dados ainda carregando). Clique em 🔄 Atualizar dados.</div>`;return;}
+  const F=MPF,mt=MPL(),b=F.busca.toLowerCase();
+  const marcas=uniq(all.flatMap(x=>x.sk.map(s=>s[2]).filter(v=>v)));
+  const setores=uniq(all.filter(x=>F.gv==="Todos"||x.gv===F.gv).map(x=>x.setor).filter(s=>s!==""));
+  const L=all.filter(x=>(F.gv==="Todos"||x.gv===F.gv)&&(F.setor==="Todos"||x.setor===F.setor)&&(F.visita==="Todos"||x.visita===F.visita)&&(F.marca==="Todas"||x.sk.some(s=>s[2]===F.marca))&&(!b||(x.nome+" "+x.cod).toLowerCase().includes(b))&&(F.sit==="Todos"||(F.sit==="Atingiu a meta"&&x.q>=MPT(x))||(F.sit==="Abaixo da meta"&&x.q<MPT(x))||(F.sit==="Nenhum SKU"&&x.q===0)));
+  L.sort((a,c)=>a.gv.localeCompare(c.gv)||a.setor.localeCompare(c.setor,"pt-BR",{numeric:true})||a.visita.localeCompare(c.visita)||a.nome.localeCompare(c.nome));
+  const at=L.filter(x=>x.q>=MPT(x)).length,zero=L.filter(x=>x.q===0).length;
+  const sel=(id,lab,arr,v,t="Todos")=>`<label>${lab}<select id="${id}">${opts(arr,v,t)}</select></label>`;
+  const filtroTxt=[F.gv!=="Todos"?F.gv:"",F.setor!=="Todos"?"Setor "+F.setor:"",F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
+  let h=`<div class="card"><h2>MP – SKUs comprados por PDV</h2><div class="filtros noprint">${sel("mpGv","Gerente (GV)",D.gvs,F.gv)}${sel("mpSt","Setor",setores,F.setor)}${sel("mpVi","Visita",D.visitas,F.visita)}${sel("mpMa","Família comprada",marcas,F.marca,"Todas")}<label>Situação<select id="mpSi">${["Todos","Atingiu a meta","Abaixo da meta","Nenhum SKU"].map(v=>`<option ${v===F.sit?"selected":""}>${v}</option>`).join("")}</select></label><label>Meta SKUs/PDV<input id="mpMt" value="${F.meta}" placeholder="Base" title="Base = MP META de cada PDV; ou digite um número" style="width:80px;min-width:0"></label></label><label>Buscar PDV<input id="mpBu" value="${F.busca}" placeholder="nome ou código"></label><span class="cont"><button class="btn" id="mpPr">🖨 Imprimir / PDF</button> <button class="btn" id="mpZi" title="Uma imagem por Setor, em um único ZIP">📦 ZIP por Setor – Imagens</button> <button class="btn" id="mpZx" title="Um Excel por Setor, em um único ZIP">📦 ZIP por Setor – Excel</button></span></div>
+  <div class="nota">${D.mp.__semNome?"<b style=\"color:#C00000\">⚠ A aba MP do arquivo salvo não tem a coluna Nome Abreviado Produto — atualize o Power BI, salve a planilha e clique em 🔄 Atualizar dados.</b><br>":""}Regra: cada PDV deve atingir a meta de SKUs MP distintos (${mt}). Só aparecem os SKUs comprados (Código · Nome abreviado).${filtroTxt?" Filtro: "+filtroTxt+".":""} ${hoje()}</div>
+  <div class="lnkpis">${[["PDVs",fmt(L.length),""],["Atingiram",fmt(at),"ok"],["Abaixo da meta",fmt(L.length-at),"am"],["Sem nenhum SKU",fmt(zero),"nok"],["% atingiram",L.length?pct(at/L.length):"–",""]].map(k=>`<div class="kpi"><div class="n">${k[0]}</div><div class="v ${k[2]}" style="border-radius:4px">${k[1]}</div></div>`).join("")}</div>
+  <div class="lncards">`;
+  let last="";
+  L.forEach(x=>{const g=x.gv+" · Setor "+(x.setor||"–");if(g!==last){h+=`<div class="lnsep">${g}</div>`;last=g;}
+    const c=x.q>=MPT(x)?"ok":x.q===0?"nok":"am",st=x.q>=MPT(x)?"✔ Atingiu (meta "+MPT(x)+")":x.q===0?"✘ Nenhum (meta "+MPT(x)+")":"Faltam "+(MPT(x)-x.q);
+    h+=`<div class="lncard lc-${c}"><div class="lnhead"><div><div class="lnnome">${x.nome}</div><div class="lnsub">${x.gv} · Setor ${x.setor||"–"} · Visita ${x.visita||"–"}</div></div><div class="lnqt ${c}"><b>${x.q}</b><span>${st}</span></div></div>${x.q?`<div class="lnchips">${x.sk.map(s=>`<span class="chip"><b>${s[1]}</b>${s[0]?" · "+s[0]:""}</span>`).join("")}</div>`:`<div class="lnsub" style="margin-top:6px">Nenhum SKU MP comprado</div>`}</div>`;});
+  if(!L.length)h+=`<div class="lnsep">Nenhum PDV para os filtros</div>`;
+  h+=`</div></div>`;el.innerHTML=h;
+  const on=(id,k)=>document.getElementById(id).onchange=e=>{F[k]=e.target.value;if(k==="gv")F.setor="Todos";renderMP();};
+  on("mpGv","gv");on("mpSt","setor");on("mpVi","visita");on("mpMa","marca");on("mpSi","sit");on("mpMt","meta");
+  document.getElementById("mpBu").oninput=e=>{F.busca=e.target.value;clearTimeout(window._mp);window._mp=setTimeout(()=>{renderMP();const i=document.getElementById("mpBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  document.getElementById("mpPr").onclick=()=>window.print();
+  document.getElementById("mpZi").onclick=()=>mpExportarZip("img");
+  document.getElementById("mpZx").onclick=()=>mpExportarZip("xlsx");
+}
+
+/* ---------- MP: ZIP ---------- */
+function mpFiltrar(all,F,mt,usaSetor){const b=F.busca.toLowerCase();
+  return all.filter(x=>(F.gv==="Todos"||x.gv===F.gv)&&(!usaSetor||F.setor==="Todos"||x.setor===F.setor)&&(F.visita==="Todos"||x.visita===F.visita)&&(F.marca==="Todas"||x.sk.some(s=>s[2]===F.marca))&&(!b||(x.nome+" "+x.cod).toLowerCase().includes(b))&&(F.sit==="Todos"||(F.sit==="Atingiu a meta"&&x.q>=MPT(x))||(F.sit==="Abaixo da meta"&&x.q<MPT(x))||(F.sit==="Nenhum SKU"&&x.q===0)));}
+function carregarJSZip(){return new Promise((ok,er)=>{if(window.JSZip)return ok(window.JSZip);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";s.onload=()=>ok(window.JSZip);s.onerror=()=>er(new Error("Não consegui carregar o compactador (sem internet?)."));document.head.appendChild(s);});}
+function mpImagem(g,mt,desc){
+  const W=1100,PAD=24,S=2,cN=400,cQ=110,cS=W-PAD*2-cN-cQ;
+  const m=document.createElement("canvas").getContext("2d");const F=(sz,b)=>`${b?"600 ":""}${sz}px "Segoe UI",Arial,sans-serif`;
+  const wrapItens=(itens,w)=>{m.font=F(12);const ls=[];let cur="";itens.forEach(t=>{const n=cur?cur+"   •   "+t:t;if(cur&&m.measureText(n).width>w){ls.push(cur);cur=t;}else cur=n;});if(cur)ls.push(cur);return ls;};
+  const R=g.itens.map(x=>{const ls=x.q?wrapItens(x.sk.map(s=>s[1]+(s[0]?" · "+s[0]:"")),cS-20):["Nenhum SKU MP comprado"];return{x,ls,h:Math.max(46,ls.length*18+16)};});
+  const at=g.itens.filter(x=>x.q>=MPT(x)).length,zero=g.itens.filter(x=>x.q===0).length;
+  const H=PAD+96+34+R.reduce((a,r)=>a+r.h,0)+40;
+  const c=document.createElement("canvas");c.width=W*S;c.height=H*S;const x=c.getContext("2d");x.scale(S,S);
+  const box=(X,Y,w,h,f)=>{x.fillStyle=f;x.fillRect(X,Y,w,h);};const txt=(t,X,Y,col,sz,b,al="left")=>{x.font=F(sz,b);x.fillStyle=col;x.textAlign=al;x.textBaseline="middle";x.fillText(t,X,Y);};
+  const fit=(t,w,sz,b)=>{x.font=F(sz,b);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…";};
+  box(0,0,W,H,"#FFFFFF");box(0,0,W,6,"#1F4E78");
+  let y=PAD;txt(`MP – SKUs comprados · Setor ${g.setor||"–"}`,PAD,y+12,"#1F4E78",22,1);
+  txt(`${g.gv}${desc?"  ·  "+desc:""}  ·  Meta: ${mt}  ·  ${hoje()}`,PAD,y+40,"#595959",13);
+  const kp=[["PDVs",g.itens.length,"#F2F2F2","#222"],["Atingiram",at,"#C6EFCE","#006100"],["Abaixo da meta",g.itens.length-at,"#FFEB9C","#9C5700"],["Sem nenhum SKU",zero,"#FFC7CE","#9C0006"],["% atingiram",g.itens.length?pct(at/g.itens.length):"–","#D9E1F2","#1F4E78"]];
+  let X=PAD;kp.forEach(k=>{const w=200;box(X,y+56,w-8,30,k[2]);txt(k[0]+": ",X+8,y+71,k[3],12);x.font=F(12);const lw=x.measureText(k[0]+": ").width;txt(String(typeof k[1]==="number"?fmt(k[1]):k[1]),X+8+lw,y+71,k[3],14,1);X+=w;});
+  y+=96;box(PAD,y,W-PAD*2,30,"#1F4E78");txt("PDV",PAD+12,y+15,"#FFF",12,1);txt("SKUs (Qtde)",PAD+cN+cQ/2,y+15,"#FFF",12,1,"center");txt("SKUs comprados (Código · Nome abreviado)",PAD+cN+cQ+10,y+15,"#FFF",12,1);y+=34;
+  R.forEach((r,i)=>{const o=r.x,cs=o.q>=MPT(o)?["#2E7D32","#C6EFCE","#006100","✔ Atingiu"]:o.q===0?["#C00000","#FFC7CE","#9C0006","✘ Nenhum"]:["#C9A100","#FFEB9C","#9C5700","Faltam "+(MPT(o)-o.q)];
+    if(i%2)box(PAD,y,W-PAD*2,r.h,"#FAFAFA");box(PAD,y,5,r.h,cs[0]);
+    txt(fit(o.nome,cN-24,13,1),PAD+12,y+16,"#1F4E78",13,1);txt(`Visita ${o.visita||"–"}`,PAD+12,y+34,"#666",11);
+    box(PAD+cN+10,y+6,cQ-20,r.h-12,cs[1]);txt(String(o.q),PAD+cN+cQ/2,y+r.h/2-7,cs[2],18,1,"center");txt(cs[3],PAD+cN+cQ/2,y+r.h/2+11,cs[2],10,1,"center");
+    r.ls.forEach((l,j)=>txt(l,PAD+cN+cQ+10,y+17+j*18,o.q?"#1E5E20":"#888",12,0));
+    x.strokeStyle="#E0E0E0";x.beginPath();x.moveTo(PAD,y+r.h-.5);x.lineTo(W-PAD,y+r.h-.5);x.stroke();y+=r.h;});
+  txt("Somente SKUs MP comprados no mês. Verde = atingiu a meta · Amarelo = abaixo · Vermelho = nenhum SKU.",PAD,y+18,"#7F7F7F",11);
+  return new Promise(res=>c.toBlob(res,"image/png"));
+}
+function mpExcel(g,mt,desc){
+  const L=[[`MP – SKUs comprados · Setor ${g.setor||"–"}`],[`${g.gv}${desc?" · "+desc:""} · Meta: ${mt} · ${hoje()}`],[],["Cód.","PDV","GV","Setor","Visita","SKUs distintos","Status","SKUs comprados (Código · Nome abreviado)"]];
+  g.itens.forEach(o=>L.push([o.cod,o.nome,o.gv,o.setor,o.visita,o.q,o.q>=MPT(o)?"Atingiu":o.q===0?"Nenhum":"Faltam "+(MPT(o)-o.q),o.sk.map(s=>s[1]+(s[0]?" · "+s[0]:"")).join("\n")]));
+  const ws=XLSX.utils.aoa_to_sheet(L);ws["!cols"]=[{wch:9},{wch:38},{wch:16},{wch:7},{wch:7},{wch:10},{wch:10},{wch:60}];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+g.itens.length,c:7}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).slice(0,31));
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+async function mpExportarZip(tipo){
+  const all=mpLista();if(!all)return;const F=MPF,mt=MPL();
+  const L=mpFiltrar(all,F,mt,true);const G={};L.forEach(o=>{const k=o.gv+"|"+o.setor;(G[k]=G[k]||{gv:o.gv,setor:o.setor,itens:[]}).itens.push(o);});
+  const grupos=Object.values(G).sort((a,b)=>(a.gv+a.setor).localeCompare(b.gv+b.setor,"pt-BR",{numeric:true}));
+  if(!grupos.length){alert("Nenhum PDV para os filtros atuais.");return;}
+  grupos.forEach(g=>g.itens.sort((a,b)=>a.visita.localeCompare(b.visita)||a.nome.localeCompare(b.nome)));
+  const desc=[F.visita!=="Todos"?"Visita "+F.visita:"",F.marca!=="Todas"?"Família "+F.marca:"",F.sit!=="Todos"?F.sit:""].filter(x=>x).join(" · ");
+  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
+  const dia=new Date().toISOString().slice(0,10);
+  const nomeZip=`MP_por_Setor_${F.gv!=="Todos"?limpa(F.gv)+"_":""}${F.visita!=="Todos"?"Visita_"+limpa(F.visita)+"_":""}${tipo==="img"?"Imagens":"Excel"}_${dia}.zip`;
+  if(!confirm(`Gerar ${grupos.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por Setor, compactados em um ZIP:\n${grupos.map(g=>g.gv+" · Setor "+g.setor+" ("+g.itens.length+" PDVs)").join("\n")}\n\nNa próxima tela escolha a pasta e o nome do arquivo.`))return;
+  let handle=null;
+  if(window.showSaveFilePicker){try{handle=await window.showSaveFilePicker({suggestedName:nomeZip,types:[{description:"Arquivo ZIP",accept:{"application/zip":[".zip"]}}]});}catch(e){if(e.name==="AbortError")return;}}
+  try{
+    const JSZip=await carregarJSZip();const z=new JSZip();
+    for(const g of grupos){setSalvo(`Gerando Setor ${g.setor}…`);const nm=`MP_Setor_${limpa(g.setor)}_${limpa(g.gv)}${F.visita!=="Todos"?"_Visita_"+limpa(F.visita):""}.${tipo==="img"?"png":"xlsx"}`;z.file(nm,tipo==="img"?await mpImagem(g,mt,desc):mpExcel(g,mt,desc));}
+    setSalvo("Compactando…");const blob=await z.generateAsync({type:"blob",compression:"DEFLATE"});
+    if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();setSalvo(`📦 ZIP salvo: ${handle.name} (${grupos.length} setores)`);}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nomeZip;document.body.appendChild(a);a.click();a.remove();setSalvo(`📦 ZIP baixado em Downloads (${grupos.length} setores)`);}
+  }catch(e){console.error(e);alert("Erro ao gerar o ZIP: "+e.message);setSalvo("⚠ Erro ao gerar ZIP","#FFC7CE");}
+}
+
+/* ---------- RESUMO ---------- */
+function linhaResumo(rot,a,cls=""){
+  let h=`<tr class="${cls}">${rot}<td>${fmt(a.qtd)}</td>`;
+  KP.forEach((_,i)=>{const at=a.meta[i]?a.real[i]/a.meta[i]:0,g=a.real[i]-a.meta[i];
+    h+=`<td class="meta">${fmt(a.meta[i])}</td><td>${fmt(a.real[i])}</td><td class="${atgCls(at,1)}">${pct(at)}</td><td class="${g<0?"neg":"pos"}">${sg(g)}</td>`;});
+  return h+"</tr>";
+}
+function cabResumo(extra){return `<thead><tr><th class="grp" colspan="${extra+1}"></th>${KP.map((k,i)=>`<th class="grp" colspan="4" style="background:${i%2?"#D9E1F2":"#BDD7EE"}">${k}</th>`).join("")}</tr>
+<tr><th>GV</th>${extra>1?"<th>Setor</th>":""}<th>Qtd. PDVs</th>${KP.map(()=>"<th>Meta</th><th>Real</th><th>ATG %</th><th>GAP</th>").join("")}</tr></thead>`;}
+let RS={gv:"Todos",vis:"Todos"};
+function renderResumo(){
+  const gvs=RS.gv==="Todos"?D.gvs:[RS.gv];
+  const fP=p=>RS.gv==="Todos"||p.gv===RS.gv, fM=m=>RS.gv==="Todos"||m.gv===RS.gv;
+  const rotT=RS.gv==="Todos"?"TOTAL":"TOTAL "+RS.gv;
+  let h=`<div class="card"><div class="filtros"><label>Gerente (GV)<select id="rsGv">${opts(D.gvs,RS.gv)}</select></label><label>Visita (exportação)<select id="rsVis">${opts(D.visitas,RS.vis)}</select></label><span class="cont"><button class="btn" id="rsImg" title="Uma imagem por setor do GV escolhido">🖼 Exportar por setor – Imagem</button> <button class="btn" id="rsXls" title="Um Excel por setor do GV escolhido">📊 Exportar por setor – Excel</button></span></div><div class="nota">Setor com PDVs marcados no Simulador sai como Compromisso; setor sem marcação sai como Pendências (todos os PDVs com algum KPI não atingido). A exportação considera só os PDVs do dia de visita escolhido ("Todos" = todas as visitas).</div></div>`;
+  h+=`<div class="card"><h2>1) Por GV</h2><div class="nota">Meta = soma das metas dos setores. Real: TASK = soma de TASK REAL; demais = qtd. de PDVs com GAP ≥ 0. GAP = Real − Meta.</div><div class="wrap"><table>${cabResumo(1)}<tbody>`;
+  gvs.forEach(g=>h+=linhaResumo(`<td class="l">${g}</td>`,agrega(p=>p.gv===g,m=>m.gv===g)));
+  h+=linhaResumo(`<td class="l">${rotT}</td>`,agrega(fP,fM),"total")+`</tbody></table></div></div>`;
+  h+=`<div class="card"><h2>2) Por Setor (separado por GV)</h2><div class="wrap"><table>${cabResumo(2)}<tbody>`;
+  gvs.forEach(g=>{uniq(D.pdvs.filter(p=>p.gv===g).map(p=>p.setor)).forEach((s,j)=>{
+    h+=linhaResumo(`<td class="l ${j?"rep":""}">${g}</td><td>${s}</td>`,agrega(p=>p.gv===g&&p.setor===s,m=>m.gv===g&&m.setor===s),j?"":"novo");});});
+  h+=linhaResumo(`<td class="l">${rotT}</td><td></td>`,agrega(fP,fM),"total")+`</tbody></table></div></div>`;
+  document.getElementById("resumo").innerHTML=h;
+  document.getElementById("rsGv").onchange=ev=>{RS.gv=ev.target.value;renderResumo();};document.getElementById("rsVis").onchange=ev=>{RS.vis=ev.target.value;};
+  document.getElementById("rsImg").onclick=()=>exportarCompromisso("img",RS.gv,"Todos",RS.vis);
+  document.getElementById("rsXls").onclick=()=>exportarCompromisso("xlsx",RS.gv,"Todos",RS.vis);
+}
+
+/* ---------- CONTA DE CHEGADA ---------- */
+let CH={gv:"Todos",alvo:100};
+function renderChegada(){
+  const lista=CH.gv==="Todos"?[...D.gvs,"TOTAL"]:[CH.gv];const alvo=CH.alvo/100;
+  let h=`<div class="card"><h2>Conta de Chegada – quanto falta e quanto as oportunidades cobrem</h2>
+  <div class="filtros"><label>Gerente (GV)<select id="chGv">${opts(D.gvs,CH.gv)}</select></label>
+  <label>Alvo de ATG %<input id="chAlvo" type="number" min="1" max="200" step="1" value="${CH.alvo}"></label></div>
+  <div class="nota">Metas e real acumulados por GV (setores/PDVs se compensam). Oportunidade = PDV com GAP pequeno no KPI (regras da aba Critérios GAP). TASK em tasks; demais em PDVs.</div>
+  <div class="wrap"><table><thead><tr><th>GV</th><th>KPI</th><th>Unid.</th><th>Meta</th><th>Real</th><th>ATG %</th><th>Falta p/ alvo</th><th style="background:#2E7D32">Oport. Alta/Média</th><th style="background:#2E7D32">ATG % c/ Alta/Média</th><th style="background:#2F5597">Oport. Baixa</th><th style="background:#2F5597">ATG % c/ todas</th><th>Saldo após oport.</th><th>Status</th></tr></thead><tbody>`;
+  lista.forEach(g=>{const a=g==="TOTAL"?agrega(()=>true,()=>true):agrega(p=>p.gv===g,m=>m.gv===g);
+    KP.forEach((k,i)=>{const mt=a.meta[i],re=a.real[i],falta=Math.max(0,Math.ceil(mt*alvo)-re),am=a.opAM[i],bx=a.opBx[i],saldo=Math.max(0,falta-am-bx);
+      const st=falta===0?["Meta batida","ok"]:am>=falta?["Chega c/ Alta/Média","ok"]:am+bx>=falta?["Chega c/ Baixa","am"]:["Não chega","nok"];
+      const a1=mt?re/mt:0,a2=mt?(re+am)/mt:0,a3=mt?(re+am+bx)/mt:0;
+      h+=`<tr class="${g==="TOTAL"&&i===0?"total":i===0?"novo":""}" ${g==="TOTAL"?'style="font-weight:700;background:#D9E1F2"':""}><td class="l ${i?"rep":""}">${g}</td><td>${k}</td><td>${i?"PDVs":"Tasks"}</td><td class="meta">${fmt(mt)}</td><td>${fmt(re)}</td><td class="${atgCls(a1,alvo)}">${pct(a1)}</td><td class="neg">${fmt(falta)}</td><td class="verde">${fmt(am)}</td><td class="${atgCls(a2,alvo)}">${pct(a2)}</td><td>${fmt(bx)}</td><td class="${atgCls(a3,alvo)}">${pct(a3)}</td><td>${fmt(saldo)}</td><td class="${st[1]}">${st[0]}</td></tr>`;});});
+  h+=`</tbody></table></div></div>`;
+  document.getElementById("chegada").innerHTML=h;
+  document.getElementById("chGv").onchange=e=>{CH.gv=e.target.value;renderChegada();};
+  document.getElementById("chAlvo").onchange=e=>{CH.alvo=Number(e.target.value)||100;renderChegada();};
+}
+
+/* ---------- OPORTUNIDADES ---------- */
+let OP={gv:"Todos",prio:"Alta e Média",setor:"Todos",visita:"Todos",busca:"",sort:"score",dir:-1};
+const OPCOLS=[["gv","GV","l"],["setor","Setor"],["cod","Cod PDV"],["nome","PDV - Nome","l"],["visita","Visita"],["op","OP"],["g0","TASK GAP"],["g1","GAP FAT"],["fatPct","% ATING. FAT"],["disp","DISP. SCANN"],["g2","GAP POSITIV."],["g3","MP - GAP"],["g4","RGB - GAP"],["g5","LN - GAP"],["qtdK","QTD KPIs GAP PEQ."],["score","SCORE"],["prio","PRIORIDADE"],["simu","SIMULADOR"]];
+function valOP(p,c){if(c[0]==="g")return p.gaps[+c[1]];if(c==="simu")return KP.some((_,i)=>ganho(p,i)>0)?1:0;return p[c];}
+function renderOport(){
+  const pr=OP.prio==="Alta e Média"?["Alta","Média"]:OP.prio==="Todas"?["Alta","Média","Baixa"]:[OP.prio];
+  const b=OP.busca.toLowerCase();
+  let L=D.pdvs.filter(p=>pr.includes(p.prio)&&(OP.gv==="Todos"||p.gv===OP.gv)&&(OP.setor==="Todos"||p.setor===OP.setor)&&(OP.visita==="Todos"||p.visita===OP.visita)&&(!b||(p.nome+" "+p.cod).toLowerCase().includes(b)));
+  L.sort((x,y)=>{const a=valOP(x,OP.sort),c=valOP(y,OP.sort);return (typeof a==="number"&&typeof c==="number"?a-c:String(a).localeCompare(String(c),"pt-BR",{numeric:true}))*OP.dir;});
+  const cel=(p,c)=>{if(c[0]==="g"){const i=+c[1],g=p.gaps[i];if(g>=0)return`<td class="pos">OK</td>`;return i===1?`<td class="nok">(${fmt(-g)})</td>`:`<td class="nok">${fmt(g)}</td>`;}
+    if(c==="fatPct")return`<td>${pct(p.fatPct)}</td>`;if(c==="disp")return p.disp>0?`<td class="ok">DISP. - ${p.disp}</td>`:`<td class="nok">NOK</td>`;
+    if(c==="prio")return`<td class="${p.prio==="Alta"?"ok":p.prio==="Média"?"am":"simc"}">${p.prio}</td>`;
+    if(c==="simu")return`<td class="pos">${valOP(p,"simu")?"✔ simulado":""}</td>`;
+    if(c==="gv"||c==="nome")return`<td class="l">${p[c]}</td>`;return`<td>${p[c]}</td>`;};
+  let h=`<div class="card"><h2>Oportunidades – PDVs com GAP pequeno nos KPIs</h2>
+  <div class="filtros"><label>Gerente (GV)<select id="opGv">${opts(D.gvs,OP.gv)}</select></label>
+  <label>Prioridade<select id="opPr">${["Alta e Média","Alta","Média","Baixa","Todas"].map(v=>`<option ${v===OP.prio?"selected":""}>${v}</option>`).join("")}</select></label>
+  <label>Setor<select id="opSt">${opts(D.setores,OP.setor)}</select></label>
+  <label>Visita<select id="opVi">${opts(D.visitas,OP.visita)}</select></label>
+  <label>Buscar PDV<input id="opBu" value="${OP.busca}" placeholder="nome ou código"></label>
+  <span class="cont">${L.length} PDVs · clique no título da coluna para ordenar</span></div>
+  <div class="wrap"><table><thead><tr>${OPCOLS.map(c=>`<th class="sort" data-c="${c[0]}">${c[1]}${OP.sort===c[0]?(OP.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead><tbody>
+  ${L.map(p=>`<tr>${OPCOLS.map(c=>cel(p,c[0])).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+  document.getElementById("oport").innerHTML=h;
+  const on=(id,k)=>document.getElementById(id).onchange=e=>{OP[k]=e.target.value;renderOport();};
+  on("opGv","gv");on("opPr","prio");on("opSt","setor");on("opVi","visita");
+  document.getElementById("opBu").oninput=e=>{OP.busca=e.target.value;clearTimeout(window._t);window._t=setTimeout(()=>{renderOport();const i=document.getElementById("opBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  document.querySelectorAll("#oport th.sort").forEach(t=>t.onclick=()=>{const c=t.dataset.c;if(OP.sort===c)OP.dir*=-1;else{OP.sort=c;OP.dir=1;}renderOport();});
+}
+
+
+/* ---------- EXPORTAR COMPROMISSO POR SETOR ---------- */
+function acaoKPI(p,i,pend){ // {t:texto, k:"ok"|"sim"|"nok"}
+  if(p.ok[i])return{k:"ok",t:"OK"};
+  const g=p.gaps[i];
+  const sim=ganho(p,i)>0;if(sim||pend){const c=sim?"✔ ":"",k=sim?"sim":"nok";
+    if(i===0)return{k,t:`${c}+${fmt(-g)} task${-g>1?"s":""}`};
+    if(i===1)return{k,t:`${c}Fat. ${pct(p.fatPct)} · GAP ${fmt(g)}`};
+    if(i===2)return{k,t:p.disp>0?`${c}Positivar · ${fmt(p.disp)} scann disp.`:`${c}Positivar`};
+    return{k,t:`${c}Comprar · faltam ${fmt(-g)}`};
+  }
+  return{k:"nok",t:i===1?`NOK ${pct(p.fatPct)}`:i===2?"NOK":`NOK ${fmt(g)}`};
+}
+function gruposCompromisso(gvF,setF,visF="Todos"){
+  const P=D.pdvs.filter(p=>(gvF==="Todos"||p.gv===gvF)&&(setF==="Todos"||p.setor===setF)&&(visF==="Todos"||p.visita===visF));
+  const G={};P.forEach(p=>{const k=p.gv+"|"+p.setor;(G[k]=G[k]||{gv:p.gv,setor:p.setor,todos:[],vis:visF}).todos.push(p);});
+  return Object.values(G).sort((a,b)=>(a.gv+a.setor).localeCompare(b.gv+b.setor,"pt-BR",{numeric:true})).map(g=>{
+    const marc=g.todos.filter(p=>KP.some((_,i)=>ganho(p,i)>0));g.pend=!marc.length;
+    g.pdvs=g.pend?g.todos.filter(p=>p.ok.some(x=>!x)):marc;
+    g.pdvs.sort((a,b)=>a.visita.localeCompare(b.visita)||String(a.nome).localeCompare(String(b.nome)));
+    g.ag=agrega(p=>p.gv===g.gv&&p.setor===g.setor,m=>m.gv===g.gv&&m.setor===g.setor);return g;}).filter(g=>g.pdvs.length);
+}
+const hoje=()=>new Date().toLocaleDateString("pt-BR");
+const nomeArq=(g,ext)=>`${g.pend?"Pendencias":"Compromisso"}_Setor_${g.setor}${g.vis&&g.vis!=="Todos"?"_Visita_"+g.vis.replace(/[^\wÀ-ú]+/g,""):""}_${g.gv.replace(/[^\wÀ-ú]+/g,"_")}_${new Date().toISOString().slice(0,10)}.${ext}`;
+
+async function gravarArquivo(nome,blob){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();a.remove();
+  await new Promise(r=>setTimeout(r,400));return "download";
+}
+
+function imagemSetor(g){
+  const S=g.pdvs.length>250?1:2,PAD=24,RH=30,cw=[70,300,70,80,...Array(6).fill(185)],W=PAD*2+cw.reduce((a,b)=>a+b,0);
+  const H=PAD+40+24+16+92+20+RH+g.pdvs.length*RH+40;
+  const c=document.createElement("canvas");c.width=W*S;c.height=H*S;const x=c.getContext("2d");x.scale(S,S);
+  const F=(sz,b)=>x.font=`${b?"600 ":""}${sz}px "Segoe UI",Arial,sans-serif`;
+  const box=(X,Y,w,h,fill)=>{x.fillStyle=fill;x.fillRect(X,Y,w,h);};
+  const txt=(t,X,Y,col,al="left")=>{x.fillStyle=col;x.textAlign=al;x.textBaseline="middle";x.fillText(t,X,Y);};
+  const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…";};
+  box(0,0,W,H,"#FFFFFF");
+  let y=PAD;box(0,0,W,6,"#1F4E78");
+  F(22,1);txt(`${g.pend?"Pendências":"Compromisso"} – Setor ${g.setor}`,PAD,y+14,"#1F4E78");
+  F(13);txt(`${g.gv}  ·  ${g.pdvs.length} ${g.pend?"PDVs com pendência (sem marcações)":"PDVs para trabalhar"}${g.vis&&g.vis!=="Todos"?"  ·  Visita "+g.vis:""}  ·  Alvo ${SI.alvo}%  ·  ${hoje()}`,PAD,y+40,"#595959");
+  y+=64+16;
+  const bw=(W-PAD*2-5*10)/6;
+  KP.forEach((k,i)=>{const a=g.ag,mt=a.meta[i],re=a.real[i],sm=a.sim[i],at=mt?re/mt:0,as=mt?(re+sm)/mt:0,alvo=SI.alvo/100;
+    const X=PAD+i*(bw+10);box(X,y,bw,92,"#F4F6F9");x.strokeStyle="#D9D9D9";x.strokeRect(X+.5,y+.5,bw,92);
+    F(13,1);txt(k,X+bw/2,y+14,"#1F4E78","center");
+    F(11);txt(`Meta ${fmt(mt)} · Real ${fmt(re)} (${pct(at)})`,X+bw/2,y+32,"#595959","center");
+    const cl=as>=alvo?["#C6EFCE","#006100"]:as>=alvo*.8?["#FFEB9C","#9C5700"]:["#FFC7CE","#9C0006"];
+    box(X+10,y+44,bw-20,26,cl[0]);F(16,1);txt(pct(as),X+bw/2,y+57,cl[1],"center");
+    F(11,1);txt(g.pend?`Falta ${fmt(Math.max(0,Math.ceil(mt*alvo)-re))} p/ alvo`:`Compromisso +${fmt(sm)} → ${fmt(re+sm)}`,X+bw/2,y+82,"#2F5597","center");});
+  y+=92+20;
+  const hd=["Cod","PDV","Visita","Prior.",...KP];let X=PAD;
+  box(PAD,y,W-PAD*2,RH,"#1F4E78");F(12,1);
+  hd.forEach((h,j)=>{txt(h,j===1?X+6:X+cw[j]/2,y+RH/2,"#FFFFFF",j===1?"left":"center");X+=cw[j];});y+=RH;
+  const COR={ok:["#E2F0D9","#548235"],sim:["#BDD7EE","#1F4E78"],nok:["#FBE5E7","#B05A64"]};
+  g.pdvs.forEach((p,r)=>{X=PAD;if(r%2)box(PAD,y,W-PAD*2,RH,"#FAFAFA");
+    F(12);[String(p.cod),p.nome,p.visita,p.prio||"–"].forEach((v,j)=>{txt(fit(String(v),cw[j]-10),j===1?X+6:X+cw[j]/2,y+RH/2,"#222",j===1?"left":"center");X+=cw[j];});
+    KP.forEach((_,i)=>{const a=acaoKPI(p,i,g.pend),w=cw[4+i];box(X+2,y+2,w-4,RH-4,COR[a.k][0]);F(a.k==="sim"?12:11,a.k==="sim");txt(fit(a.t,w-12),X+w/2,y+RH/2,COR[a.k][1],"center");X+=w;});
+    x.strokeStyle="#E5E5E5";x.beginPath();x.moveTo(PAD,y+RH-.5);x.lineTo(W-PAD,y+RH-.5);x.stroke();y+=RH;});
+  y+=14;F(11);
+  (g.pend?[["#E2F0D9","OK = já atingido"],["#FBE5E7","Rosa = pendência (o que falta para atingir no PDV)"]]:[["#BDD7EE","✔ = compromisso (KPI para converter neste PDV)"],["#E2F0D9","OK = já atingido"],["#FBE5E7","NOK = não atingido, sem compromisso"]]).reduce((X,[c2,t])=>{box(X,y,14,14,c2);txt(t,X+20,y+7,"#595959");return X+40+x.measureText(t).width;},PAD);
+  return new Promise(res=>c.toBlob(res,"image/png"));
+}
+
+function excelSetor(g){
+  const a=g.ag,alvo=SI.alvo/100;
+  const L=[[`${g.pend?"Pendências":"Compromisso"} – Setor ${g.setor}`],[`${g.gv} · ${g.pdvs.length} ${g.pend?"PDVs com pendência (sem marcações)":"PDVs para trabalhar"}${g.vis&&g.vis!=="Todos"?" · Visita "+g.vis:""} · Alvo ${SI.alvo}% · ${hoje()}`],[],
+    ["KPI","Meta","Real","ATG % atual","Compromisso","Real c/ compromisso","ATG % c/ compromisso","Falta p/ alvo após compromisso"]];
+  KP.forEach((k,i)=>{const mt=a.meta[i],re=a.real[i],sm=a.sim[i];L.push([k,mt,re,mt?re/mt:0,sm,re+sm,mt?(re+sm)/mt:0,Math.max(0,Math.ceil(mt*alvo)-re-sm)]);});
+  L.push([],["Cod PDV","PDV","Visita","Prioridade",...KP,"Tasks compromisso","KPIs compromisso","Ass. vendedor / Obs."]);
+  const ini=L.length;
+  g.pdvs.forEach(p=>L.push([p.cod,p.nome,p.visita,p.prio||"",...KP.map((_,i)=>acaoKPI(p,i,g.pend).t),ganho(p,0),KP.reduce((s,_,i)=>s+(i&&ganho(p,i)>0?1:0),0),""]));
+  L.push([],[g.pend?"OK = já atingido · demais = pendência (o que falta para atingir no PDV)":"✔ = compromisso (KPI para converter neste PDV) · OK = já atingido · NOK = não atingido, sem compromisso"]);
+  const ws=XLSX.utils.aoa_to_sheet(L);
+  ws["!cols"]=[{wch:10},{wch:36},{wch:9},{wch:11},...Array(6).fill({wch:30}),{wch:12},{wch:12},{wch:28}];
+  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:9}},{s:{r:1,c:0},e:{r:1,c:9}}];
+  for(let r=4;r<10;r++)[3,6].forEach(cc=>{const ref=XLSX.utils.encode_cell({r,c:cc});if(ws[ref])ws[ref].z="0.0%";});
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:ini-1,c:0},e:{r:ini-1+g.pdvs.length,c:12}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,("Setor "+g.setor).slice(0,31));
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+async function exportarCompromisso(tipo,gvF=SI.lgv,setF=SI.lsetor,visF=SI.visita){
+  const G=gruposCompromisso(gvF,setF,visF);
+  if(!G.length){alert("Nenhum PDV com pendência ou marcação nos setores escolhidos"+(visF!=="Todos"?" para a visita "+visF:"")+".");return;}
+  if(!confirm(`Gerar ${G.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por setor"+(visF!=="Todos"?" (só PDVs com visita "+visF+")":" (todas as visitas)")+":\n${G.map(g=>g.setor+" ("+g.pdvs.length+" PDVs"+(g.pend?", sem marcações → pendências":", compromisso")+")").join("\n")}\n\nSerão salvos na pasta Downloads do navegador.`))return;
+  let onde="";for(const g of G){setSalvo(`Gerando setor ${g.setor}…`);const b=tipo==="img"?await imagemSetor(g):excelSetor(g);onde=await gravarArquivo(nomeArq(g,tipo==="img"?"png":"xlsx"),b);}
+  setSalvo(`📤 ${G.length} arquivo(s) gerado(s) na pasta Downloads`);
+}
+
+/* ---------- SIMULADOR ---------- */
+let SI={gv:"Todos",setor:"Todos",alvo:100,lgv:"Todos",lsetor:"Todos",visita:"Todos",prio:"Todas",status:"Com algum NOK",busca:"",sort:"gv",dir:1};
+function resumoSim(){
+  const fP=p=>(SI.gv==="Todos"||p.gv===SI.gv)&&(SI.setor==="Todos"||p.setor===SI.setor);
+  const fM=m=>(SI.gv==="Todos"||m.gv===SI.gv)&&(SI.setor==="Todos"||m.setor===SI.setor);
+  const a=agrega(fP,fM),alvo=SI.alvo/100;
+  return `<div class="kpis">${KP.map((k,i)=>{const mt=a.meta[i],re=a.real[i],rs=re+a.sim[i],at=mt?re/mt:0,as=mt?rs/mt:0,falta=Math.max(0,Math.ceil(mt*alvo)-rs);
+    const st=re>=Math.ceil(mt*alvo)?["Meta batida","ok"]:falta===0?["Bate c/ simulação","ok"]:["Falta "+fmt(falta),"nok"];
+    return `<div class="kpi"><div class="n">${k}</div><div class="s meta">Meta ${fmt(mt)} · Real ${fmt(re)} (${pct(at)})</div>
+    <div class="v ${atgCls(as,alvo)}" style="border-radius:4px">${pct(as)}</div>
+    <div class="s">Simulado <b class="pos">${sg(a.sim[i])}</b> → ${fmt(rs)}</div>
+    <div class="s" style="margin-top:4px"><span class="badge ${st[1]}">${st[0]}</span></div></div>`;}).join("")}</div>`;
+}
+async function exportarTabela(tipo){
+  const P=(window._simL||[]).slice();if(!P.length){alert("Nenhum PDV na lista para exportar.");return;}
+  if(tipo==="img"&&P.length>1000){alert(`A lista tem ${P.length} PDVs — grande demais para uma imagem. Use filtros ou o Excel.`);return;}
+  const marc=P.some(p=>KP.some((_,i)=>ganho(p,i)>0));
+  const fP=p=>(SI.lgv==="Todos"||p.gv===SI.lgv)&&(SI.lsetor==="Todos"||p.setor===SI.lsetor),fM=m=>(SI.lgv==="Todos"||m.gv===SI.lgv)&&(SI.lsetor==="Todos"||m.setor===SI.lsetor);
+  const desc=[SI.visita!=="Todos"?"Visita "+SI.visita:"",SI.prio!=="Todas"?"Prioridade "+SI.prio:"",SI.status!=="Todos"?"Status: "+SI.status:"",SI.busca?"Busca: "+SI.busca:""].filter(x=>x).join(" · ");
+  const limpa=s=>String(s).replace(/[^\wÀ-ú]+/g,"_").replace(/^_|_$/g,"");
+  const nome=`Tabela_Simulador_${SI.lgv!=="Todos"?limpa(SI.lgv)+"_":""}${SI.lsetor!=="Todos"?"Setor_"+limpa(SI.lsetor)+"_":""}${SI.visita!=="Todos"?"Visita_"+limpa(SI.visita)+"_":""}${new Date().toISOString().slice(0,10)}`;
+  if(tipo==="img"){const g={gv:SI.lgv==="Todos"?"Todos os GVs":SI.lgv,setor:SI.lsetor==="Todos"?"Todos":SI.lsetor,pdvs:P,pend:!marc,vis:SI.visita,ag:agrega(fP,fM)};const b=await imagemSetor(g);await gravarArquivo(nome+".png",b);setSalvo(`📤 Tabela (${P.length} PDVs) salva em Downloads`);return;}
+  const Lx=[[`Simulador – Tabela completa`],[`${SI.lgv==="Todos"?"Todos os GVs":SI.lgv} · Setor ${SI.lsetor}${desc?" · "+desc:""} · ${P.length} PDVs · ${hoje()}`],[],
+    ["GV","Setor","Cod PDV","PDV - Nome","Visita","Prioridade",...KP,"Scann disp.","Tasks marcadas","KPIs marcados"]];
+  P.forEach(p=>Lx.push([p.gv,p.setor,p.cod,p.nome,p.visita,p.prio||"",...KP.map((_,i)=>acaoKPI(p,i,true).t),p.disp||0,ganho(p,0),KP.reduce((s,_,i)=>s+(i&&ganho(p,i)>0?1:0),0)]));
+  Lx.push([],["OK = já atingido · ✔ = marcado no simulador · demais = pendência (o que falta no PDV)"]);
+  const ws=XLSX.utils.aoa_to_sheet(Lx);ws["!cols"]=[{wch:16},{wch:7},{wch:9},{wch:36},{wch:8},{wch:14},...Array(6).fill({wch:28}),{wch:10},{wch:12},{wch:12}];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+P.length,c:14}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Simulador");
+  await gravarArquivo(nome+".xlsx",new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  setSalvo(`📤 Tabela (${P.length} PDVs) salva em Downloads`);
+}
+function renderSim(){
+  const b=SI.busca.toLowerCase();
+  let L=D.pdvs.filter(p=>(SI.lgv==="Todos"||p.gv===SI.lgv)&&(SI.lsetor==="Todos"||p.setor===SI.lsetor)&&(SI.visita==="Todos"||p.visita===SI.visita)&&(SI.prio==="Todas"||p.prio===SI.prio||(SI.prio==="Sem prioridade"&&!p.prio))
+    &&(SI.status==="Todos"||(SI.status==="Com algum NOK"?p.ok.some(x=>!x):SI.status==="Marcados"?KP.some((_,i)=>ganho(p,i)>0):SI.status==="NOK em POSITIV. c/ Scann disp."?(p.disp>0&&!p.ok[2]):!p.ok[KP.indexOf(SI.status.replace("NOK em ",""))]))
+    &&(!b||(p.nome+" "+p.cod).toLowerCase().includes(b)));
+  const sv=(p,c)=>c==="k1"?(p.ok[1]?1e15:p.gaps[1]):c==="k2"?(p.ok[2]?-1:p.disp):c.startsWith("k")?(p.ok[+c[1]]?1e9:p.gaps[+c[1]]):c==="ganho"?KP.reduce((s,_,i)=>s+ganho(p,i),0):p[c];
+  L.sort((x,y)=>{const a=sv(x,SI.sort),c=sv(y,SI.sort);return (typeof a==="number"&&typeof c==="number"?a-c:String(a).localeCompare(String(c),"pt-BR",{numeric:true}))*SI.dir;});
+  window._simL=L;
+  const nMarc=Object.keys(MARK).length;
+  const cols=[["gv","GV"],["setor","Setor"],["cod","Cod PDV"],["nome","PDV - Nome"],["visita","Visita"],["prio","Prioridade"],...KP.map((k,i)=>["k"+i,k]),["todos","Todos NOK"],["ganho","Ganho"]];
+  let h=`<div class="card"><h2>Simulador – marque os PDVs que vai converter</h2>
+  <div class="filtros"><label>Resumo: Gerente (GV)<select id="siGv">${opts(D.gvs,SI.gv)}</select></label>
+  <label>Resumo: Setor<select id="siSt">${opts(uniq(D.pdvs.filter(p=>SI.gv==="Todos"||p.gv===SI.gv).map(p=>p.setor)),SI.setor)}</select></label>
+  <label>Alvo de ATG %<input id="siAl" type="number" min="1" max="200" value="${SI.alvo}"></label>
+  <span class="cont">${nMarc} PDV(s) com marcação &nbsp;<button class="btn" id="siExpImg" title="Uma imagem por setor (setores e dia de visita da lista abaixo)">🖼 Compromisso – Imagem</button> <button class="btn" id="siExpXls" title="Um Excel por setor (setores e dia de visita da lista abaixo)">📊 Compromisso – Excel</button> <button class="btn" id="siTabX" title="Tabela completa da lista abaixo (todos os filtros), sem separar por setor">📊 Tabela completa – Excel</button> <button class="btn" id="siTabI" title="Tabela completa da lista abaixo em uma única imagem">🖼 Tabela completa – Imagem</button> <button class="btn" id="siCsv">CSV</button> <button class="btn" id="siLimpa">Limpar marcações</button></span></div>
+  <div id="siRes">${resumoSim()}</div>
+  <div class="nota">Marque a caixa ao lado do KPI. KPI já batido aparece OK automaticamente e a marcação é ignorada. TASK ganha as tasks que faltam no PDV; demais KPIs ganham 1 PDV. FAT mostra o GAP (Real − Meta); POSITIV. mostra os scann disponíveis. Clique no título da coluna para ordenar (FAT: maior GAP primeiro/menor; POSITIV.: por scann disponíveis). As marcações são salvas automaticamente no arquivo marcacoes_simulador.json, na pasta conectada.</div>
+  <div class="filtros"><label>Lista: GV<select id="slGv">${opts(D.gvs,SI.lgv)}</select></label>
+  <label>Lista: Setor<select id="slSt">${opts(uniq(D.pdvs.filter(p=>SI.lgv==="Todos"||p.gv===SI.lgv).map(p=>p.setor)),SI.lsetor)}</select></label>
+  <label>Visita<select id="slVi">${opts(D.visitas,SI.visita)}</select></label>
+  <label>Prioridade<select id="slPr">${["Todas","Alta","Média","Baixa","Sem prioridade"].map(v=>`<option ${v===SI.prio?"selected":""}>${v}</option>`).join("")}</select></label>
+  <label>Status<select id="slSa">${["Com algum NOK","Todos","Marcados","NOK em POSITIV. c/ Scann disp.",...KP.map(k=>"NOK em "+k)].map(v=>`<option ${v===SI.status?"selected":""}>${v}</option>`).join("")}</select></label>
+  <label>Buscar PDV<input id="slBu" value="${SI.busca}" placeholder="nome ou código"></label>
+  <span class="cont">${L.length} PDVs</span></div>
+  <div class="wrap"><table><thead><tr>${cols.map(c=>`<th class="sort" data-c="${c[0]}">${c[1]}${SI.sort===c[0]?(SI.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead><tbody>`;
+  L.forEach(p=>{const mk=MARK[p.key]||{m:[0,0,0,0,0,0],todos:false};
+    h+=`<tr><td class="l">${p.gv}</td><td>${p.setor}</td><td>${p.cod}</td><td class="l">${p.nome}</td><td>${p.visita}</td><td>${p.prio||"–"}</td>`;
+    KP.forEach((k,i)=>{if(p.ok[i]){h+=`<td class="ok">OK</td>`;return;}
+      const g=p.gaps[i],sim=ganho(p,i)>0,txt=i===1?"NOK "+pct(p.fatPct):i===2?"NOK":"NOK "+fmt(g);
+      const sub=i===1?`<small class="sub">GAP ${fmt(g)}</small>`:(i===2&&p.disp>0)?`<small class="sub disp">${fmt(p.disp)} scann disp.</small>`:"";
+      h+=`<td class="${sim?"simc":"nok"}"><span class="cell"><input type="checkbox" data-k="${p.key}" data-i="${i}" ${mk.m[i]?"checked":""}><span class="tx">${sim?"SIM":txt}${sub}</span></span></td>`;});
+    const tem=p.ok.some(x=>!x);
+    h+=`<td>${tem?`<input type="checkbox" data-k="${p.key}" data-i="T" ${mk.todos?"checked":""}>`:""}</td><td class="pos">${(()=>{const t=ganho(p,0),o=KP.reduce((s,_,i)=>s+(i?ganho(p,i):0),0);return (t?t+" task(s) ":"")+(o?o+" KPI(s)":"");})()}</td></tr>`;});
+  h+=`</tbody></table></div></div>`;
+  const el=document.getElementById("sim"),sc=el.querySelector(".wrap")?.scrollTop||0;el.innerHTML=h;el.querySelector(".wrap").scrollTop=sc;
+  const on=(id,k,ev="onchange",num=false)=>document.getElementById(id)[ev]=e=>{SI[k]=num?(Number(e.target.value)||100):e.target.value;if(k==="gv")SI.setor="Todos";if(k==="lgv")SI.lsetor="Todos";renderSim();};
+  on("siGv","gv");on("siSt","setor");on("siAl","alvo","onchange",true);on("slGv","lgv");on("slSt","lsetor");on("slVi","visita");on("slPr","prio");on("slSa","status");
+  document.getElementById("slBu").oninput=e=>{SI.busca=e.target.value;clearTimeout(window._s);window._s=setTimeout(()=>{renderSim();const i=document.getElementById("slBu");i.focus();i.setSelectionRange(i.value.length,i.value.length);},300);};
+  el.querySelectorAll("th.sort").forEach(t=>t.onclick=()=>{const c=t.dataset.c;if(SI.sort===c)SI.dir*=-1;else{SI.sort=c;SI.dir=1;}renderSim();});
+  el.querySelectorAll("input[type=checkbox]").forEach(c=>c.onchange=()=>{const k=c.dataset.k;const mk=MARK[k]||{m:[false,false,false,false,false,false],todos:false};
+    if(c.dataset.i==="T")mk.todos=c.checked;else mk.m[+c.dataset.i]=c.checked;
+    if(mk.m.some(x=>x)||mk.todos)MARK[k]=mk;else delete MARK[k];salvar();renderSim();renderOport();});
+  document.getElementById("siLimpa").onclick=()=>{if(confirm("Limpar todas as marcações?")){MARK={};salvar();renderSim();renderOport();}};
+  document.getElementById("siExpImg").onclick=()=>exportarCompromisso("img");
+  document.getElementById("siExpXls").onclick=()=>exportarCompromisso("xlsx");
+  document.getElementById("siTabX").onclick=()=>exportarTabela("xlsx");
+  document.getElementById("siTabI").onclick=()=>exportarTabela("img");
+  document.getElementById("siCsv").onclick=()=>{
+    let csv="Cod PDV;Setor;PDV - Nome;GV;TASK;FAT S100;POSITIV.;MP;RGB;LN;TODOS\n";
+    D.pdvs.filter(p=>MARK[p.key]).forEach(p=>{const m=MARK[p.key];csv+=[p.cod,p.setor,p.nome,p.gv,...m.m.map(x=>x?"S":""),m.todos?"S":""].join(";")+"\n";});
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="marcacoes_simulador.csv";a.click();};
+}
+</script>
+</body>
+</html>
