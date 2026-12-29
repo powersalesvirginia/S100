@@ -99,6 +99,19 @@ td.rep{color:#aaa}
 .msopt{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;font-size:13px!important;color:#222!important;font-weight:400!important;padding:3px 0;white-space:nowrap;cursor:pointer}
 .plres span.am{background:var(--am);color:var(--amf)}
 @media(max-width:700px){.ms>summary{max-width:none}.mspanel{min-width:100%}}
+.liberar{background:#FFEB9C;color:#5C3A00;padding:10px 22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}
+.liberar button{background:#1F4E78;color:#fff;border:none;border-radius:4px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px}
+@media print{.liberar{display:none!important}}
+body.leitor #btPasta,body.leitor #btAtu,body.leitor #btPub,body.leitor label.file{display:none}
+.caixa{border:1px solid var(--borda);border-radius:8px;padding:20px;max-width:460px;width:94vw;font-size:14px;color:#222}
+.caixa h2{margin:0 0 10px;font-size:17px;color:var(--azul)}
+.caixa label{display:block;margin:10px 0;font-weight:600;font-size:13px}
+.caixa input:not([type=checkbox]){display:block;width:100%;padding:8px;margin-top:4px;border:1px solid #bbb;border-radius:4px;font-size:14px}
+.caixa .erro{color:#9C0006;font-weight:600;min-height:18px;margin:6px 0}
+.caixa .dica{font-size:12px;color:#666;font-weight:400}
+.caixa .acoes{display:flex;gap:8px;flex-wrap:wrap}
+form.caixa{margin:0 auto;background:#fff;text-align:left;width:100%}
+@media(max-width:700px){#vazio{padding:24px 6px}}
 </style>
 </head>
 <body>
@@ -107,9 +120,11 @@ td.rep{color:#aaa}
   <button class="hbtn" id="btPasta">📁 Conectar pasta</button>
   <button class="hbtn" id="btAtu">🔄 Atualizar dados</button>
   <label class="file alt">📂 Abrir arquivo<input type="file" id="arq" accept=".xlsx,.xlsm"></label>
+  <button class="hbtn" id="btPub">☁ Compartilhar</button>
   <span class="info" id="info">Conecte a pasta onde fica "Análise - SCORE 100 - PDV.xlsx".</span>
   <span class="info" id="salvo" style="margin-left:auto"></span>
 </header>
+<div id="liberar" class="liberar" style="display:none"><span>🔒 O navegador precisa da sua autorização para ler a pasta. Se aparecer a opção, escolha <b>"Permitir em todas as visitas"</b>.</span><button id="btLib">Liberar acesso à pasta</button></div>
 <nav id="nav">
   <button data-aba="resumo" class="ativo">Resumo</button>
   <button data-aba="chegada">Conta de Chegada</button>
@@ -132,6 +147,17 @@ td.rep{color:#aaa}
 <section class="aba" id="mp"></section>
 <section class="aba" id="plan"></section>
 </main>
+
+<dialog id="dlgPub" class="caixa"><form id="fPub">
+  <h2>☁ Compartilhar com os outros usuários</h2>
+  <div class="dica">Este computador lê a pasta e publica os dados criptografados. Quem tiver a senha vê o painel sem precisar da pasta.</div>
+  <label>Repositório do site<input id="pbRepo" required placeholder="usuario/repositorio" autocomplete="off"></label>
+  <label>Token do GitHub<input id="pbTok" type="password" autocomplete="off"><span class="dica" id="pbTokD"></span></label>
+  <label>Senha para os usuários<input id="pbSen" type="password" minlength="12" autocomplete="new-password"><span class="dica" id="pbSenD"></span></label>
+  <label><input type="checkbox" id="pbAuto"> Publicar sozinho quando a planilha for salva</label>
+  <div class="erro" id="pbErro"></div>
+  <div class="acoes"><button class="btn" type="submit" id="pbOk">Salvar e publicar agora</button><button class="btn" type="button" id="pbFecha">Fechar</button><button class="btn" type="button" id="pbSai">Parar de publicar neste computador</button></div>
+</form></dialog>
 
 <script>
 const KP=["TASK","FAT S100","POSITIV.","MP","RGB","LN"];
@@ -188,18 +214,20 @@ async function processar(buf,nome,mod){
   mostrar();
 }
 
+const avisoLiberar=v=>document.getElementById("liberar").style.display=v?"flex":"none";
 async function carregarDaPasta(pedir){
   if(!DIR){if(pedir)return escolherPasta();return;}
-  if(!await permissao(pedir)){setInfo("Pasta conectada. Clique em 🔄 Atualizar dados para liberar o acesso.");return;}
+  if(!await permissao(pedir)){avisoLiberar(true);setInfo((D?"Mostrando a última leitura salva. ":"")+"Pasta conectada, aguardando autorização para ler a planilha.");return;}
+  avisoLiberar(false);
   try{const h=await acharXlsx();
     if(!h){alert(`Não encontrei "${NOME_PADRAO}" (ou outro .xlsx com "SCORE" no nome) na pasta "${DIR.name}".`);return;}
-    const f=await h.getFile();ARQ_MOD=f.lastModified;await processar(await f.arrayBuffer(),f.name,f.lastModified);
+    const f=await h.getFile();await processar(await f.arrayBuffer(),f.name,f.lastModified);ARQ_MOD=f.lastModified;publicarSeMudou(f.lastModified);
   }catch(e){console.error(e);setInfo("Não consegui ler a planilha agora ("+e.message+"). Se ela estiver sendo salva, tente de novo em instantes.");}
 }
 
 async function escolherPasta(){
   if(!temFS){alert("Este navegador não permite conectar pastas. Use o Google Chrome ou o Microsoft Edge, ou o botão 'Abrir arquivo'.");return;}
-  try{DIR=await window.showDirectoryPicker({id:"score100",mode:"readwrite"});await IDB.set("dir",DIR);await carregarDaPasta(true);}
+  try{DIR=await window.showDirectoryPicker({id:"score100",mode:"readwrite"});await IDB.set("dir",DIR);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}await carregarDaPasta(true);}
   catch(e){if(e.name!=="AbortError")alert("Não consegui conectar a pasta: "+e.message);}
 }
 
@@ -218,18 +246,98 @@ async function gravarPasta(){
 
 document.getElementById("btPasta").onclick=escolherPasta;
 document.getElementById("btAtu").onclick=()=>carregarDaPasta(true);
+document.getElementById("btLib").onclick=()=>carregarDaPasta(true);
 document.getElementById("arq").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{await processar(await f.arrayBuffer(),f.name,f.lastModified);}catch(err){alert("Não consegui ler a planilha: "+err.message);console.error(err);}};
 
 // verifica a cada 1 min se a planilha foi salva de novo e recarrega sozinho
-setInterval(async()=>{if(!DIR||document.hidden)return;try{if(!await permissao(false))return;const h=await acharXlsx();if(!h)return;
-  const f=await h.getFile();if(f.lastModified>ARQ_MOD)await carregarDaPasta(false);}catch(e){}},60000);
+let _ver=false;
+async function verificarPasta(){if(!DIR||(document.hidden&&!(PUB&&PUB.auto))||_ver||typeof XLSX==="undefined")return;_ver=true;try{if(!await permissao(false))return;const h=await acharXlsx();if(!h)return;
+  const f=await h.getFile();if(f.lastModified!==ARQ_MOD)await carregarDaPasta(false);}catch(e){}finally{_ver=false;}}
+setInterval(()=>{if(LEITOR)atualizarLeitor();else verificarPasta();},60000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(LEITOR)atualizarLeitor();else verificarPasta();}); // ao voltar para a aba, confere na hora
 
-// início: mostra o último dado salvo e tenta ler a pasta
+/* ---------- COMPARTILHAMENTO (dados.json criptografado no próprio site) ---------- */
+const ARQ_DADOS="dados.json",ITER=600000;
+let PUB=null,LEITOR=null,_pub=false;
+const $=id=>document.getElementById(id);
+const b64=u=>{let t="";for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t);};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const viaStream=async(u,st)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(st)).arrayBuffer());
+async function derivar(senha,salt,iter){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:unb64(salt),iterations:iter},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);}
+async function fechar(obj,P){const iv=crypto.getRandomValues(new Uint8Array(12));const z=await viaStream(new TextEncoder().encode(JSON.stringify(obj)),new CompressionStream("gzip"));
+  const c=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},P.key,z));
+  return JSON.stringify({v:1,publicadoEm:new Date().toISOString(),salt:P.salt,iter:P.iter,iv:b64(iv),dados:b64(c)});}
+async function abrir(pac,key){const z=new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(pac.iv)},key,unb64(pac.dados)));
+  return JSON.parse(new TextDecoder().decode(await viaStream(z,new DecompressionStream("gzip"))));}
+
+async function api(P,metodo,corpo){
+  const resp=await fetch(`https://api.github.com/repos/${P.repo}/contents/${ARQ_DADOS}`,{method:metodo,cache:"no-store",headers:{Authorization:"Bearer "+P.token,Accept:"application/vnd.github+json"},body:corpo?JSON.stringify(corpo):undefined});
+  if(metodo==="GET"&&resp.status===404)return null;
+  if(!resp.ok){const e=new Error(resp.status===401?"token inválido ou vencido":resp.status===403||resp.status===404?"o token não tem permissão de escrita (Contents) neste repositório, ou o nome do repositório está errado":"GitHub respondeu "+resp.status);e.status=resp.status;throw e;}
+  return resp.json();}
+async function enviar(P){
+  const texto=await fechar({D,nome:FONTE,mod:ARQ_MOD},P);const content=b64(new TextEncoder().encode(texto));
+  for(let t=0;;t++){const at=await api(P,"GET");
+    try{await api(P,"PUT",{message:"Atualiza dados do painel",content,...(at?{sha:at.sha}:{})});return;}catch(e){if(e.status!==409||t>=2)throw e;}}}
+async function publicar(P){
+  if(_pub)throw new Error("já existe uma publicação em andamento");
+  _pub=true;setSalvo("☁ Publicando…");
+  try{const mod=ARQ_MOD;await enviar(P);P.ultimo=mod;await IDB.set("pub",P);PUB=P;setSalvo("☁ Publicado às "+new Date().toLocaleTimeString("pt-BR")+" · os usuários veem em alguns minutos");}
+  catch(e){console.error(e);setSalvo("⚠ Não publicou: "+e.message,"#FFC7CE");throw e;}finally{_pub=false;}}
+async function publicarSeMudou(mod){if(!PUB||!PUB.auto||_pub||PUB.ultimo===mod)return;try{await publicar(PUB);}catch(e){}}
+// tenta de novo se a última publicação falhou
+setInterval(()=>{if(DIR&&D&&ARQ_MOD)publicarSeMudou(ARQ_MOD);},300000);
+
+$("btPub").onclick=()=>{
+  const sitio=/\.github\.io$/.test(location.hostname)?location.hostname.split(".")[0]+"/"+(location.pathname.split("/")[1]||""):"powersalesvirginia/S100";
+  $("pbRepo").value=PUB?PUB.repo:sitio;$("pbTok").value="";$("pbSen").value="";$("pbAuto").checked=PUB?PUB.auto:true;$("pbErro").textContent="";
+  $("pbTokD").textContent=PUB?"Já salvo. Deixe vazio para manter.":"Fica salvo só neste navegador.";
+  $("pbSenD").textContent=PUB?"Já definida. Deixe vazio para manter.":"Mínimo de 12 caracteres.";
+  $("pbSai").style.display=PUB?"":"none";$("dlgPub").showModal();};
+$("pbFecha").onclick=()=>$("dlgPub").close();
+$("pbSai").onclick=async()=>{await IDB.set("pub",null);PUB=null;$("dlgPub").close();setSalvo("Publicação desligada neste computador");};
+$("fPub").onsubmit=async ev=>{ev.preventDefault();const er=t=>$("pbErro").textContent=t;er("");
+  const repo=$("pbRepo").value.trim(),tok=$("pbTok").value.trim(),sen=$("pbSen").value;
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return er("Escreva o repositório como usuario/repositorio.");
+  if(!D||!ARQ_MOD)return er("Conecte a pasta e espere a planilha carregar antes de publicar.");
+  if(!PUB&&!tok)return er("Informe o token do GitHub.");
+  if(!PUB&&!sen)return er("Informe a senha para os usuários.");
+  if(sen&&sen.length<12)return er("A senha precisa ter pelo menos 12 caracteres.");
+  $("pbOk").disabled=true;
+  try{const P={...(PUB||{}),repo,auto:$("pbAuto").checked};if(tok)P.token=tok;
+    if(sen){P.salt=b64(crypto.getRandomValues(new Uint8Array(16)));P.iter=ITER;P.key=await derivar(sen,P.salt,ITER);}
+    await publicar(P);$("dlgPub").close();}
+  catch(e){er("Não publicou: "+e.message+".");}finally{$("pbOk").disabled=false;$("pbTok").value="";$("pbSen").value="";}};
+
+async function baixarPacote(){const resp=await fetch(ARQ_DADOS+"?t="+Date.now(),{cache:"no-store"});if(resp.status===404)return null;if(!resp.ok)throw new Error("o site respondeu "+resp.status);const j=await resp.json();if(!j||j.v!==1)throw new Error("arquivo de dados inválido");return j;}
+async function aplicar(pac,key){const o=await abrir(pac,key);D=o.D;MARK={};marcasLocais();FONTE=o.nome;LEITOR={key,salt:pac.salt,em:pac.publicadoEm};
+  setInfo(`${o.nome} · ${D.pdvs.length} PDVs · dados de ${dt(o.mod)}`);mostrar();}
+function pedirSenha(pac,msg){const v=$("vazio");v.style.display="";
+  v.innerHTML=`<form class="caixa" id="fSen"><h2>🔒 Painel SCORE 100</h2><label>Senha de acesso<input id="snSen" type="password" autocomplete="current-password" required></label><label><input type="checkbox" id="snLem" checked> Lembrar neste aparelho</label><div class="erro" id="snErro"></div><button class="btn" type="submit" id="snOk">Entrar</button></form>`;
+  $("snErro").textContent=msg||"";$("snSen").focus();setInfo("Digite a senha para ver os dados.");
+  $("fSen").onsubmit=async ev=>{ev.preventDefault();$("snOk").disabled=true;$("snErro").textContent="Abrindo…";
+    try{const key=await derivar($("snSen").value,pac.salt,pac.iter);await aplicar(pac,key);if($("snLem")&&$("snLem").checked)await IDB.set("leitor",{key,salt:pac.salt});}
+    catch(e){$("snErro").textContent=e.name==="OperationError"?"Senha incorreta.":"Não consegui abrir os dados: "+e.message;$("snOk").disabled=false;}};}
+async function iniciarLeitor(){ // true = o painel está em modo de consulta
+  if(!/^http/.test(location.protocol)||new URLSearchParams(location.search).has("admin"))return false;
+  let pac;try{pac=await baixarPacote();}catch(e){setInfo("Não consegui buscar os dados publicados ("+e.message+"). Recarregue a página.");return false;}
+  if(!pac)return false;
+  document.body.classList.add("leitor");
+  const g=await IDB.get("leitor");
+  if(g&&g.salt===pac.salt){try{await aplicar(pac,g.key);return true;}catch(e){}}
+  pedirSenha(pac,g?"A senha mudou. Digite a nova.":"");return true;}
+let _lt=false;
+async function atualizarLeitor(){if(!LEITOR||document.hidden||_lt)return;_lt=true;
+  try{const pac=await baixarPacote();if(pac&&pac.publicadoEm!==LEITOR.em){if(pac.salt!==LEITOR.salt)setInfo("A senha do painel mudou. Recarregue a página para digitar a nova.");else await aplicar(pac,LEITOR.key);}}catch(e){}finally{_lt=false;}}
+
+// início: quem tem pasta conectada lê a planilha; os demais veem os dados publicados
 (async()=>{
+  try{const d=await IDB.get("dir");if(d&&!DIR)DIR=d;PUB=await IDB.get("pub")||null;}catch(e){}
+  if(!DIR&&await iniciarLeitor())return;
   if(typeof XLSX==="undefined"){setInfo("⚠ Sem internet: o leitor de Excel não carregou. Conecte-se e recarregue a página.");}
   try{const c=await IDB.get("cache");if(c&&c.D&&!D){D=c.D;marcasLocais();FONTE=c.nome;setInfo(`${c.nome} · última leitura (arquivo de ${dt(c.mod)}) · atualizando…`);mostrar();}}catch(e){}
-  try{const d=await IDB.get("dir");if(d&&!DIR)DIR=d;}catch(e){}
   if(DIR&&typeof XLSX!=="undefined")await carregarDaPasta(false);
   else if(!temFS)setInfo("Este navegador não permite conectar pastas: use 'Abrir arquivo' (ou abra no Chrome/Edge).");
 })();
@@ -653,7 +761,7 @@ const MPL=()=>MPbase()?"MP META de cada PDV":MPF.meta+" SKUs/PDV";
 function mpLista(){if(!D.mp)return null;const bm={};D.pdvs.forEach(p=>bm[p.nome]=p);const fq={};D.pdvs.forEach(p=>{if(p.mpMeta>0)fq[p.mpMeta]=(fq[p.mpMeta]||0)+1;});const MD=Number(Object.keys(fq).sort((a,b)=>fq[b]-fq[a])[0])||1;
   return Object.keys(D.mp).filter(n=>n!=="__semNome").map(n=>{const p=bm[n];const sk=D.mp[n].slice().sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));return{mb:p&&p.mpMeta>0?p.mpMeta:MD,nome:n,cod:p?p.cod:(parseInt(n)||""),gv:p?p.gv:"Sem GV",setor:p?String(p.setor):"",visita:p?p.visita:"",sk,q:sk.length};});}
 function renderMP(){const el=document.getElementById("mp");const all=mpLista();
-  if(!all){el.innerHTML=`<div class="card">Aba "mpb" não encontrada na planilha (ou dados ainda carregando). Clique em 🔄 Atualizar dados.</div>`;return;}
+  if(!all){el.innerHTML=`<div class="card">Aba "MP" não encontrada na planilha (ou dados ainda carregando). Clique em 🔄 Atualizar dados.</div>`;return;}
   const F=MPF,mt=MPL(),b=F.busca.toLowerCase();
   const marcas=uniq(all.flatMap(x=>x.sk.map(s=>s[2]).filter(v=>v)));
   const setores=uniq(all.filter(x=>F.gv==="Todos"||x.gv===F.gv).map(x=>x.setor).filter(s=>s!==""));
@@ -903,7 +1011,7 @@ function excelSetor(g){
 async function exportarCompromisso(tipo,gvF=SI.lgv,setF=SI.lsetor,visF=SI.visita){
   const G=gruposCompromisso(gvF,setF,visF);
   if(!G.length){alert("Nenhum PDV com pendência ou marcação nos setores escolhidos"+(visF!=="Todos"?" para a visita "+visF:"")+".");return;}
-  if(!confirm(`Gerar ${G.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por setor"+(visF!=="Todos"?" (só PDVs com visita "+visF+")":" (todas as visitas)")+":\n${G.map(g=>g.setor+" ("+g.pdvs.length+" PDVs"+(g.pend?", sem marcações → pendências":", compromisso")+")").join("\n")}\n\nSerão salvos na pasta Downloads do navegador.`))return;
+  if(!confirm(`Gerar ${G.length} arquivo(s) de ${tipo==="img"?"imagem":"Excel"}, um por setor${visF!=="Todos"?" (só PDVs com visita "+visF+")":" (todas as visitas)"}:\n${G.map(g=>g.setor+" ("+g.pdvs.length+" PDVs"+(g.pend?", sem marcações → pendências":", compromisso")+")").join("\n")}\n\nSerão salvos na pasta Downloads do navegador.`))return;
   let onde="";for(const g of G){setSalvo(`Gerando setor ${g.setor}…`);const b=tipo==="img"?await imagemSetor(g):excelSetor(g);onde=await gravarArquivo(nomeArq(g,tipo==="img"?"png":"xlsx"),b);}
   setSalvo(`📤 ${G.length} arquivo(s) gerado(s) na pasta Downloads`);
 }
